@@ -1,0 +1,36 @@
+.app-download {
+  width: min(350px, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 32px 24px 20px;
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--c-surface);
+  color: var(--c-text);
+  text-align: center;
+  box-shadow: var(--shadow-float);
+}
+.app-download::backdrop { background: rgba(16, 26, 36, .48); }
+.app-download__close { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--c-text-2); }
+.app-download__logo { display: block; margin: 4px auto 16px; border-radius: var(--r-lg); object-fit: contain; }
+.app-download h2 { margin: 0; font-size: 24px; line-height: 1.4; font-weight: 750; }
+.app-download__subtitle { margin: 8px 0 24px; color: var(--c-text-2); font-size: 15px; }
+.app-download__release { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 20px; border-radius: var(--r-md); background: var(--c-surface-sunken); text-align: left; }
+.app-download__release > svg { flex: none; color: var(--c-text-2); }
+.app-download__release > div { min-width: 0; border-left: 1px solid var(--c-divider); padding-left: 14px; }
+.app-download__release strong { display: block; font-size: 16px; }
+.app-download__release span { display: block; margin-top: 3px; font-size: 13px; color: var(--c-text-2); overflow-wrap: anywhere; }
+.app-download__button { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px; border-radius: var(--r-button); background: var(--c-primary); color: var(--c-primary-fg); text-decoration: none; font-size: 16px; font-weight: 650; line-height: 1.5; }
+.app-download__button:disabled { background: var(--c-disabled); color: var(--c-disabled-fg); cursor: default; }
+.app-download__help { margin: 16px 0 0; font-size: 14px; line-height: 1.8; color: var(--c-text-2); }
+.app-download__footer { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--c-divider); font-size: 13px; color: var(--c-text-2); }
+.app-download__message { margin: 12px 0; font-size: 14px; line-height: 1.8; color: var(--c-text-2); }
+.app-download__message p { margin: 0; }
+.app-download__retry { min-height: 44px; padding: 6px 16px; color: var(--c-primary); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.app-download__qr { margin: 0 0 16px; }
+.app-download__qr svg { display: block; width: 140px; height: 140px; margin: auto; }
+.app-download__qr p { margin: 6px 0 0; color: var(--c-text-2); font-size: 13px; }
+.app-download :is(button, a):focus-visible { outline: 2px solid var(--c-primary); outline-offset: 3px; }
+@media (hover: hover) { .app-download__button:not(:disabled):hover { background: var(--c-primary-hover); } }
+@media (max-height: 600px) { .app-download { padding-top: 24px; } .app-download__logo { width: 52px; height: 52px; margin-bottom: 10px; } .app-download__subtitle { margin-bottom: 16px; } }

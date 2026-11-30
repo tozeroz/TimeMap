@@ -547,6 +547,7 @@ function FeedDetail({ id, onStep }: { id: string; onStep: (direction: number) =>
           </p>
           <div className="feed__localCard">
             <p className="feed__localAuthor">{localPost.author.name}</p>
+            {localPost.title && <h1 className="feed__postTitle">{localPost.title}</h1>}
             {localPost.text && <p className="feed__text">{localPost.text}</p>}
             {localPost.images.slice(0, 1).map((src, i) => (
               <img key={i} className="feed__localImg" src={src} alt="" />
@@ -559,7 +560,7 @@ function FeedDetail({ id, onStep }: { id: string; onStep: (direction: number) =>
               data-feed-local-republish
               onClick={() => {
                 // 长文本放不进 URL，用 sessionStorage 交接（store.ts 的 stashRepublish）
-                stashRepublish({ text: localPost.text, placeName: localPost.location })
+                stashRepublish({ text: localPost.text, title: localPost.title, placeName: localPost.location })
                 navigate('publish')
               }}
             >

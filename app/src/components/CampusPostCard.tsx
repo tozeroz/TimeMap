@@ -20,7 +20,11 @@ export function CampusPostCard({ post, pending, local, onLike, onRemove, onRepub
   const image = post.images[0]
   const sticker = post.imageMode === 'sticker'
   const paperVariant = textCoverVariant(post.id)
+<<<<<<< HEAD
+  const heading = post.title || post.text
+=======
   const awaitingReview = post.status === 'pending_review'
+>>>>>>> origin/main
   return <article className={`square-card ${image ? 'square-card--image' : 'square-card--text'} ${sticker ? 'square-card--sticker' : ''} square-card--paper-${paperVariant} ${post.text.length <= 45 ? 'square-card--short' : ''}`} data-feed-id={post.id}>
     {/*
       待审核（迁移 050）：内容已提交但**别人看不到**。
@@ -42,11 +46,11 @@ export function CampusPostCard({ post, pending, local, onLike, onRemove, onRepub
         <img src={post.author.avatar} alt="" loading="lazy" /><span>{post.author.name}</span>
       </button>
     )}
-    <a className="square-card__open" onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); openFeed(post.id, browseIds ?? [post.id]) } }} href={`#/feed?id=${encodeURIComponent(post.id)}`} aria-label={`查看帖子：${post.text || '校园照片'}`}>
+    <a className="square-card__open" onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); openFeed(post.id, browseIds ?? [post.id]) } }} href={`#/feed?id=${encodeURIComponent(post.id)}`} aria-label={`查看帖子：${heading || '校园照片'}`}>
       {image ? <div className="square-card__media" style={{ aspectRatio: post.ratio || (sticker ? '4 / 5' : '1 / 1') }}>
         {broken ? <span className="square-card__unavailable"><IconImage size={28} />图片暂时无法显示</span> : <img src={image} alt={post.text ? '' : '校园照片'} loading="lazy" onError={() => setBroken(true)} />}
-      </div> : <PostTextCover id={post.id} text={post.text}/>}
-      {image && post.text && <h2 className="square-card__text">{post.text}</h2>}
+      </div> : <PostTextCover id={post.id} text={heading}/>}
+      {image && heading && <h2 className="square-card__text">{heading}</h2>}
     </a>
     <div className="square-card__info">
       {post.location && <p className="square-card__location"><IconLocation size={14} /><span>{post.location}</span></p>}

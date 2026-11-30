@@ -45,7 +45,7 @@ function PlaceCard({ posts, place, fix, onPlace, onPost, curated }: {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   return <article className="md-locationCard" data-discovery-place={placeId || undefined}>
-    <header><h3>{name}</h3><span className="md-locationKind">{curated?'拍照打卡地':'校园地点'}</span></header>
+    <header><h3>{name}</h3>{!curated&&<span className="md-locationKind">校园地点</span>}</header>
     {(distance || place?.address) && <p className="md-locationAddress"><IconLocation size={15}/>{[distance, place?.address].filter(Boolean).join(' · ')}</p>}
     <div className="md-locationTrack" ref={track} aria-label={`${name}的校园记录`} tabIndex={0}
       onTouchStart={event => event.stopPropagation()} onTouchMove={event => event.stopPropagation()}
@@ -60,13 +60,13 @@ function PlaceCard({ posts, place, fix, onPlace, onPost, curated }: {
       }}>
       {slides.map(slide => <div className="md-locationSlide" key={slide.key} data-discovery-post={slide.post.id}>
         <button className="md-locationPhoto" aria-label={`查看${slide.post.author}在${name}的原帖`} onClick={() => onPost(slide.post)}>
-          {slide.imageId ? <Photo key={slide.imageId} id={slide.imageId}/> : <PostTextCover id={slide.post.id} text={slide.post.body} compact/>}
+          {slide.imageId ? <Photo key={slide.imageId} id={slide.imageId}/> : <PostTextCover id={slide.post.id} text={slide.post.title || slide.post.body} compact/>}
         </button>
         <p className="md-locationCredit">{slide.imageId ? '用户照片' : '文字记录'} · {slide.post.author} · {relativeTime(slide.post.createdAt)}</p>
       </div>)}
     </div>
     {slides.length > 1 && <div className="md-locationPaging"><button aria-label={`${name}上一项`} disabled={activeIndex === 0} onClick={() => move(activeIndex - 1)}>‹</button><span aria-live="polite">{activeIndex + 1} / {slides.length}</span><button aria-label={`${name}下一项`} disabled={activeIndex >= slides.length - 1} onClick={() => move(activeIndex + 1)}>›</button></div>}
-    {(curated?place?.description:current.post.body)&&<p className="md-locationSummary">{curated?place?.description:current.post.body.split('\n').find(line => line.trim())}</p>}
+    {(curated?place?.description:(current.post.title || current.post.body))&&<p className="md-locationSummary">{curated?place?.description:(current.post.title || current.post.body.split('\n').find(line => line.trim()))}</p>}
     <footer><button disabled={!placeId} onClick={() => placeId && onPlace(placeId)}>查看地点 →</button><button disabled={!placeId} onClick={() => placeId && onPlace(placeId)}>相关帖子 →</button></footer>
   </article>
 }

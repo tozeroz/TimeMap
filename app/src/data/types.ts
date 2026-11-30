@@ -20,6 +20,7 @@ export interface User {
 }
 
 export interface FeedPost {
+  title?: string
   id: string
   author: User
   text: string

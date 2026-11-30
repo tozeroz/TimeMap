@@ -22,7 +22,7 @@ try{
     create table users(id uuid primary key,display_name text,avatar_media_id uuid);
     create table campuses(id uuid primary key,school_id uuid);
     create table places(id uuid primary key,name text,address text,latitude numeric,longitude numeric,category text default '校园地标',enabled boolean default true,sort_order int default 0,description text);
-    create table posts(id uuid primary key,author_id uuid,author_name text default '同学',is_anonymous boolean default false,allow_anonymous_comments boolean default true,open_count int default 0,body text,place text,place_id uuid,created_at timestamptz default now(),image_mode text default 'photo',status text default 'published',removed_reason text,school_campus_id uuid);
+    create table posts(id uuid primary key,author_id uuid,author_name text default '同学',is_anonymous boolean default false,allow_anonymous_comments boolean default true,open_count int default 0,body text,title text,place text,place_id uuid,created_at timestamptz default now(),image_mode text default 'photo',status text default 'published',removed_reason text,school_campus_id uuid);
     create table likes(post_id uuid,user_id uuid);
     create table favorites(post_id uuid,user_id uuid);
     create table comments(post_id uuid,status text);
@@ -47,6 +47,9 @@ try{
   await pool.query('insert into likes values($1,$2),($1,$3)',[ids[5],randomUUID(),randomUUID()])
   const read=async(query:string)=>{const r=await app.inject('/api/map/discover?bounds=39.94,116.33,39.96,116.35&'+query);assert.equal(r.statusCode,200,r.body);return r.json()}
   const first=await read('')
+  await pool.query('update posts set title=$1 where id=$2',['仅在标题出现的搜索词',ids[1]])
+  const titleSearch=await read('q='+encodeURIComponent('仅在标题出现的搜索词'))
+  assert.equal(titleSearch.items.length,1);assert.equal(titleSearch.items[0].id,ids[1]);assert.equal(titleSearch.items[0].title,'仅在标题出现的搜索词')
   assert.equal(first.total,28);assert.equal(first.items.length,20);assert(first.nextCursor)
   assert.equal(first.places.find((p:{id:string})=>p.id===a).postCount,28)
   assert(!first.places.some((p:{id:string})=>p.id===b||p.id===hidden))

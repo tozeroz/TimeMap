@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import type { PoolClient } from 'pg'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { TimemapCtx, TimemapSessionUser } from './timemap.ts'
+import { acquireMediaMutationLock, isBarrierTimeout } from './mutationBarrier.ts'
 
 /**
  * 用户反馈（bug / 功能建议）—— 043。
@@ -47,12 +49,15 @@ interface FeedbackRow {
   updated_at: Date
   submitter_name: string | null
   submitter_handle: string | null
+  images: Array<{ id: string }>
 }
 
 const SELECT = `
   select f.id, f.user_id, f.category, f.content, f.contact, f.page_context, f.app_version,
          f.status, f.admin_note, f.created_at, f.updated_at,
-         u.display_name as submitter_name, u.handle as submitter_handle
+         u.display_name as submitter_name, u.handle as submitter_handle,
+         coalesce((select json_agg(json_build_object('id', fm.media_id) order by fm.position)
+                   from feedback_media fm where fm.feedback_id = f.id), '[]'::json) as images
     from user_feedback f
     left join users u on u.id = f.user_id
 `
@@ -62,6 +67,7 @@ function toJson(row: FeedbackRow) {
     id: row.id,
     category: row.category,
     content: row.content,
+    images: row.images ?? [],
     contact: row.contact,
     pageContext: row.page_context,
     appVersion: row.app_version,
@@ -110,6 +116,7 @@ export function registerFeedbackRoutes(ctx: TimemapCtx): void {
     const contact = typeof body.contact === 'string' ? body.contact.trim() : ''
     const pageContext = typeof body.pageContext === 'string' ? body.pageContext.trim() : ''
     const appVersion = typeof body.appVersion === 'string' ? body.appVersion.trim() : ''
+    const mediaIds = body.mediaIds === undefined ? [] : body.mediaIds
 
     const details: string[] = []
     if (!CATEGORIES.includes(category as Category)) details.push('反馈类型不合法（bug / feature / other）')
@@ -118,14 +125,29 @@ export function registerFeedbackRoutes(ctx: TimemapCtx): void {
     if (len(contact) > CONTACT_MAX) details.push(`联系方式不能超过 ${CONTACT_MAX} 字`)
     if (len(pageContext) > PAGE_MAX) details.push(`页面信息不能超过 ${PAGE_MAX} 字`)
     if (len(appVersion) > VERSION_MAX) details.push(`版本号不能超过 ${VERSION_MAX} 字`)
+    if (!Array.isArray(mediaIds) || mediaIds.length > 3 || mediaIds.some(id => typeof id !== 'string' || !UUID_RE.test(id))
+      || new Set(mediaIds.map(id => typeof id === 'string' ? id.toLowerCase() : id)).size !== mediaIds.length) details.push('最多上传 3 张图片，图片 ID 必须有效且不能重复')
     if (details.length) {
       reply.code(400)
       return { error: 'invalid_payload', details }
     }
 
+    let client: PoolClient | undefined
     try {
+      client = await db.pool.connect()
+      await client.query('begin')
+      await acquireMediaMutationLock(client)
+      const ids = mediaIds as string[]
+      if (ids.length) {
+        const media = await client.query<{ id: string }>(`select id from media where id = any($1::uuid[])
+          and owner_user_id = $2 and scope = 'private' and mime in ('image/jpeg','image/png','image/webp') for share`, [ids, g.user.userId])
+        if (media.rows.length !== ids.length) {
+          await client.query('rollback')
+          return reply.code(400).send({ error: 'invalid_payload', details: ['请选择本人上传的有效私有图片，过期图片请重新上传'] })
+        }
+      }
       const id = randomUUID()
-      await db.pool.query(
+      await client.query(
         `insert into user_feedback (id, user_id, category, content, contact, page_context, app_version)
          values ($1,$2,$3,$4,$5,$6,$7)`,
         [
@@ -139,12 +161,19 @@ export function registerFeedbackRoutes(ctx: TimemapCtx): void {
           appVersion || null,
         ],
       )
+      for (const [position, mediaId] of ids.entries()) await client.query(
+        'insert into feedback_media(feedback_id,media_id,position) values($1,$2,$3)', [id, mediaId, position])
+      await client.query('commit')
       reply.code(201)
       return { id, status: 'open' }
     } catch (err) {
+      await client?.query('rollback').catch(() => undefined)
+      if (isBarrierTimeout(err)) return reply.code(503).header('retry-after', '5').send({ error: 'backup_in_progress' })
       if (db.noteFailure(err) === 'transient') return dbUnavailable(reply, err)
       reply.code(500)
       return { error: 'db_error', message: (err as Error).message }
+    } finally {
+      client?.release()
     }
   })
 

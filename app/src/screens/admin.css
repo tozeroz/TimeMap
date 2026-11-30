@@ -54,6 +54,20 @@
   padding: 0 var(--pad-page) 32px;
 }
 
+.adm__userCount {
+  margin: 16px 0;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--c-primary);
+  overflow-wrap: anywhere;
+}
+
+.adm__userCount small {
+  font-size: var(--f-meta);
+  font-weight: 400;
+  color: var(--c-text-2);
+}
+
 .adm__row {
   display: flex;
   align-items: center;

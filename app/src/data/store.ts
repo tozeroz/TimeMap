@@ -266,24 +266,24 @@ export function findLocalPost(id: string): FeedPost | undefined {
 /** 「重新发布」的交接键：详情页/卡片把文字与地标名交给发布页（URL 放不下长文本）。 */
 const REPUBLISH_KEY = 'campus.demo.republish.v1'
 
-export function stashRepublish(input: { text: string; placeName?: string }) {
+export function stashRepublish(input: { text: string; title?: string; placeName?: string }) {
   try {
     localStorage.setItem(
       REPUBLISH_KEY,
-      JSON.stringify({ text: input.text, placeName: input.placeName ?? '', at: Date.now() }),
+      JSON.stringify({ text: input.text, title: input.title, placeName: input.placeName ?? '', at: Date.now() }),
     )
   } catch {
     // 存不进去只影响"预填"，用户可以手打；不当作失败弹窗
   }
 }
 
-export function takeRepublish(): { text: string; placeName: string } | null {
+export function takeRepublish(): { text: string; title?: string; placeName: string } | null {
   try {
     const raw = localStorage.getItem(REPUBLISH_KEY)
     if (!raw) return null
     localStorage.removeItem(REPUBLISH_KEY)
-    const parsed = JSON.parse(raw) as { text?: string; placeName?: string }
-    return { text: typeof parsed.text === 'string' ? parsed.text : '', placeName: parsed.placeName ?? '' }
+    const parsed = JSON.parse(raw) as { text?: string; title?: string; placeName?: string }
+    return { text: typeof parsed.text === 'string' ? parsed.text : '', title: typeof parsed.title === 'string' ? parsed.title : undefined, placeName: parsed.placeName ?? '' }
   } catch {
     return null
   }

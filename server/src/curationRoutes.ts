@@ -42,13 +42,13 @@ export function registerCurationRoutes(ctx: TimemapCtx) {
     const p=params(req.query)
     if(!p||p.cursor&&!Number.isFinite(Date.parse(p.cursor.name))||!['all','yes','no',''].includes(p.q.story||'')||!['published','removed','all',''].includes(p.q.status||''))return reply.code(400).send({error:'invalid_query'})
     try {
-      const r=await db.pool.query(`select p.id,p.body,p.place_id as "placeId",pl.name as place,p.status,p.is_anonymous as anonymous,
+      const r=await db.pool.query(`select p.id,p.body,p.title,p.place_id as "placeId",pl.name as place,p.status,p.is_anonymous as anonymous,
         coalesce(u.display_name,p.author_name) as author,p.created_at as "createdAt",p.removed_reason as "removedReason",
         coalesce(s.enabled,false) as "campusStory",p.created_at::text as cursor_name,
         coalesce((select json_agg(json_build_object('id',m.id,'width',m.width,'height',m.height) order by pm.position)
           from post_media pm join media m on m.id=pm.media_id where pm.post_id=p.id and pm.purpose='post' and m.scope='public' and m.mime like 'image/%'),'[]') as images
         from posts p left join users u on u.id=p.author_id left join places pl on pl.id=p.place_id left join post_story_labels s on s.post_id=p.id
-        where ($1='' or position(lower($1) in lower(p.body||' '||coalesce(u.display_name,p.author_name,'')))>0)
+        where ($1='' or position(lower($1) in lower(p.body||' '||coalesce(p.title,'')||' '||coalesce(u.display_name,p.author_name,'')))>0)
           and ($2::uuid is null or p.place_id=$2) and ($3='all' or p.status=$3)
           and ($4='all' or coalesce(s.enabled,false)=($4='yes'))
           and ($5::uuid is null or (p.created_at,p.id)<($8::timestamptz,$5))

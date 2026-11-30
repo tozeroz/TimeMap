@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { FeedbackImage } from '../components/FeedbackImage'
 import {
   REPORT_REASONS,
+  adminGetUserStats,
   adminCreateActivity,
   adminCreatePlace,
   adminListActivities,
@@ -65,9 +67,14 @@ import { AdminStoriesPanel, AdminCheckinsPanel } from './AdminCuration'
  *     各列表，而不是只改本地那一行
  *   · 操作记录包含管理员、对象、时间、动作
  */
+<<<<<<< HEAD
+type PanelKey = 'users' | 'reports' | 'feedback' | 'submissions' | 'posts' | 'activities' | 'projects' | 'places' | 'audit' | 'announcements'
+=======
 type PanelKey = 'review' | 'reports' | 'feedback' | 'submissions' | 'posts' | 'activities' | 'projects' | 'places' | 'audit' | 'announcements'
+>>>>>>> origin/main
 
 const PANELS: { key: PanelKey; label: string }[] = [
+  { key: 'users', label: '用户统计' },
   { key: 'announcements', label: '应用公告' },
   { key: 'review', label: '内容审核' },
   { key: 'reports', label: '举报处理' },
@@ -127,7 +134,11 @@ export function AdminScreen() {
         ))}
       </nav>
 
+<<<<<<< HEAD
+      {panel === 'users' && <UserStatsPanel />}
+=======
       {panel === 'review' && <ReviewPanel />}
+>>>>>>> origin/main
       {panel === 'reports' && <ReportsPanel />}
       {panel === 'announcements' && <AdminAnnouncementsPanel />}
       {panel === 'submissions' && <SubmissionsPanel />}
@@ -197,6 +208,32 @@ function PaneState({
     )
   if (empty) return <p className="adm__state">{empty}</p>
   return null
+}
+
+// ---------------------------------------------------------------------------
+// 用户统计
+// ---------------------------------------------------------------------------
+
+function UserStatsPanel() {
+  const { data, phase, err, reload } = useLoader(adminGetUserStats)
+  return (
+    <section className="adm__pane" aria-label="用户统计" aria-busy={phase === 'loading'}>
+      <div className="adm__row">
+        <h2>用户统计</h2>
+        <button className="adm__btn" disabled={phase === 'loading'} onClick={() => void reload()}>刷新</button>
+      </div>
+      <div role="status" aria-live="polite">
+        <PaneState phase={phase} err={err} onRetry={() => void reload()} />
+        {phase === 'ready' && data && (
+          <div className="adm__card">
+            <p>注册用户数</p>
+            <p className="adm__userCount" data-admin-user-count>{data.registeredUsers.toLocaleString('zh-CN')}<small> 人</small></p>
+            <p>统计普通用户账号，不含管理员；包含测试账号，不代表活跃用户数。</p>
+          </div>
+        )}
+      </div>
+    </section>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1507,6 +1544,7 @@ function FeedbackCard({
       </div>
 
       <p className={`adm__cardBody adm__fbContent${open || !long ? '' : ' is-clamped'}`}>{item.content}</p>
+      {Boolean(item.images?.length) && <div className="feedback-images" aria-label="反馈截图">{item.images.map((image, index) => <FeedbackImage key={image.id} id={image.id} index={index} />)}</div>}
       {long && (
         <button className="adm__link" data-fb-expand onClick={() => setOpen((v) => !v)}>
           {open ? '收起' : '展开全文'}

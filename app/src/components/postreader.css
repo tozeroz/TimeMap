@@ -12,6 +12,9 @@
 .reader__imageNav{position:absolute;inset:50% 4px auto;display:flex;justify-content:space-between;pointer-events:none}.reader__imageNav button{width:44px;height:44px;font-size:30px;background:#25291a55;color:white;border-radius:50%;pointer-events:auto}
 @media(hover:hover){.reader__imageNav{opacity:0;transition:opacity .2s}.reader__media:hover .reader__imageNav,.reader__imageNav:focus-within{opacity:1}}
 .reader__caption{flex:none;padding:12px 20px 4px;background:var(--paper)}.reader__bodyOpen{display:block;width:100%;text-align:left}.reader__bodyOpen p{margin:0 0 8px;font-size:17px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.reader__bodyOpen p::first-line{font-size:21px;font-weight:650;color:var(--ink)}.reader__bodyOpen>span{font-size:13px;color:var(--green)}
+.reader .reader__title { flex: none; margin: 0 0 8px; color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.reader__paper > .reader__title { margin-top: 16px; }
+.reader--titled .reader__bodyOpen p::first-line { font-size: inherit; font-weight: inherit; color: inherit; }
 .reader__location{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 20px;background:var(--paper)}
 .reader__location>.reader__place{min-width:0}.reader__place>svg{flex:none}.reader__place>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reader__publishTime{flex:none;margin-left:auto;color:var(--muted);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;white-space:nowrap}

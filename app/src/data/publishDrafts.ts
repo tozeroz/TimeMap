@@ -2,6 +2,7 @@ import type { ImageText } from '../native/imageText'
 
 export interface PublishDraft {
   id: string
+  title?: string
   text: string
   original: string
   placeId: string
@@ -11,7 +12,7 @@ export interface PublishDraft {
   allowAnonymousComments?: boolean
   updatedAt: number
   imageText?: ImageText
-  pendingSubmission?: { body: string; placeId: string; mediaIds: string[]; mapMediaId?: string; imageMode: 'photo' | 'sticker'; clientRequestId: string; anonymous?: boolean; allowAnonymousComments?: boolean }
+  pendingSubmission?: { title?: string; body: string; placeId: string; mediaIds: string[]; mapMediaId?: string; imageMode: 'photo' | 'sticker'; clientRequestId: string; anonymous?: boolean; allowAnonymousComments?: boolean }
 }
 
 // IndexedDB keeps actual image data, rather than a temporary object URL.

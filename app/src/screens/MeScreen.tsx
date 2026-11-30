@@ -5,6 +5,8 @@ import { failText, getMyIdentity, listMyFavorites, listPosts, logout, mediaUrl, 
 import { getSession, type SessionUser } from '../api/session'
 import { Screen, TopBar } from '../components/Shell'
 import { Drawer } from '../components/Drawer'
+import { AppDownloadDialog } from '../components/AppDownloadDialog'
+import { isWebClient } from '../platform'
 import { IconChatBubble, IconEdit, IconHeart, IconImage, IconLocation, IconMenu } from '../components/icons'
 import { navigate } from '../router'
 import { restartGuide } from '../guide/GuideHost'
@@ -29,6 +31,7 @@ export function MeScreen({ requestedTab = '' }: { requestedTab?: string }) {
   const [tab, setTab] = useState<Tab>(() => { const saved = requestedTab || sessionStorage.getItem(tabKey); return saved === 'submissions' || saved === 'favorites' ? saved : 'posts' })
   const [collections, setCollections] = useState<Record<'posts' | 'favorites', Collection>>({ posts: initialCollection, favorites: initialCollection })
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(() => isWebClient() && new URLSearchParams(window.location.hash.split('?')[1]).get('download') === '1')
   const [notice, setNotice] = useState('')
   const [cacheMsg, setCacheMsg] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
@@ -131,6 +134,7 @@ export function MeScreen({ requestedTab = '' }: { requestedTab?: string }) {
   const displayName = identity?.displayName ?? ''
   const initial = Array.from(displayName.trim())[0] || '?'
   const menuActions = [
+    ...(isWebClient() ? [{ label: '下载 App', action: () => setDownloadOpen(true) }] : []),
     // 用户反馈（043）：把"当前所在页面"一起带过去，管理员复现 bug 时最需要这个信息
     { label: '意见反馈', action: () => navigate('feedback', { from: window.location.hash }) },
     { label: '清除本机缓存', action: () => { setCacheMsg(''); cacheDialog.current?.showModal() } },
@@ -188,6 +192,7 @@ export function MeScreen({ requestedTab = '' }: { requestedTab?: string }) {
     </div>
     {notice && <div className="me__notice" role="status">{notice}<button aria-label="关闭提示" onClick={() => setNotice('')}>×</button></div>}
     <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} actions={menuActions} />
+    {downloadOpen && <AppDownloadDialog onClose={() => { setDownloadOpen(false); menuButton.current?.focus() }} />}
     <dialog ref={cacheDialog} onClose={() => menuButton.current?.focus()} className="me__dialog" aria-labelledby="me-cache-title" onClick={event => { if (event.target === event.currentTarget) cacheDialog.current?.close() }}>
       <h2 id="me-cache-title">清除本机缓存？</h2><p>会清掉本机旧动态与页面缓存，登录状态和地图视图不受影响。</p>
       {cacheMsg && <p role="status" data-cache-result>{cacheMsg}</p>}
@@ -243,7 +248,7 @@ function MemoryCard({ post, browseIds }: { post: ApiPost; browseIds: string[] })
         {!tall && post.place && <span className="memory-card__overlay"><IconLocation size={13} />{post.place}</span>}
       </div>}
       <div className="memory-card__body">
-        {post.body && <p className="memory-card__title">{post.body}</p>}
+        {(post.title || post.body) && <p className="memory-card__title">{post.title || post.body}</p>}
         <div className="memory-card__meta">
           {(!photo || tall) && post.place && <span className="memory-card__place"><IconLocation size={13} /><span>{post.place}</span></span>}
           {photo ? <span className="memory-card__likes"><IconHeart size={17} filled={post.likedByMe} /><span>{post.likeCount ?? 0}</span></span> : <time dateTime={validDate ? post.createdAt : undefined}>{shortDate}</time>}

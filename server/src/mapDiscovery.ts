@@ -54,7 +54,7 @@ export function registerMapDiscovery(app: FastifyInstance, db: Db, tree: string,
         and ($2<>'recent' or p.created_at >= $1::timestamptz - interval '7 days')
         and ($2<>'photos' or exists(select 1 from post_media pm join media m on m.id=pm.media_id
           where pm.post_id=p.id and pm.purpose='post' and m.scope='public' and m.mime like 'image/%'))
-        and ($3='' or position(lower($3) in lower(p.body))>0)
+        and ($3='' or position(lower($3) in lower(p.body))>0 or position(lower($3) in lower(coalesce(p.title,'')))>0)
         and ($4::uuid is null or p.place_id in(select id from tree where root=$4::uuid))
         and ($5::double precision[] is null or (pl.latitude between ($5::double precision[])[1] and ($5::double precision[])[3]
           and pl.longitude between ($5::double precision[])[2] and ($5::double precision[])[4]))

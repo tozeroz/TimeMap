@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { createFeedback, failText, type FeedbackCategory } from '../api/client'
+import { useEffect, useRef, useState } from 'react'
+import { createFeedback, failText, uploadMedia, type FeedbackCategory } from '../api/client'
 import { getSession } from '../api/session'
 import { Screen, TopBar } from '../components/Shell'
-import { IconBack, IconCheck } from '../components/icons'
+import { IconBack, IconCheck, IconClose, IconImage } from '../components/icons'
 import { goBack, navigate, useRoute } from '../router'
 import { APP_VERSION } from '../version'
 import './feedback.css'
@@ -30,6 +30,7 @@ const CATEGORIES: Array<{ key: FeedbackCategory; label: string; hint: string }> 
 const MIN = 5
 const MAX = 1000
 const count = (text: string) => Array.from(text).length
+type Attachment = { key: string; file: File; mediaId?: string }
 
 export function FeedbackScreen() {
   const route = useRoute()
@@ -41,6 +42,24 @@ export function FeedbackScreen() {
   const [error, setError] = useState('')
   const [fieldError, setFieldError] = useState('')
   const [done, setDone] = useState(false)
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [imageError, setImageError] = useState('')
+  const [progress, setProgress] = useState('')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const busyRef = useRef(false)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+
+  function selectImages(files: FileList | null) {
+    if (!files || busyRef.current) return
+    const selected = Array.from(files)
+    if (attachments.length + selected.length > 3) { setImageError('最多添加 3 张图片，请减少选择数量。'); return }
+    if (selected.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024 || !file.size)) {
+      setImageError('请选择 5 MB 以内的 JPG、PNG 或 WebP 图片。'); return
+    }
+    setImageError('')
+    setAttachments(current => [...current, ...selected.map(file => ({ key: crypto.randomUUID(), file }))])
+  }
 
   // 从侧边栏进来时带了 `from`（提交前所在页面的 hash），这里原样上报，便于管理员复现
   const pageContext = (route.query.from || '').slice(0, 200)
@@ -50,7 +69,7 @@ export function FeedbackScreen() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (busy) return
+    if (busyRef.current) return
     if (length < MIN) {
       setFieldError(`再多写几个字吧（至少 ${MIN} 字）`)
       return
@@ -62,20 +81,43 @@ export function FeedbackScreen() {
     setFieldError('')
     setError('')
     setBusy(true)
+    busyRef.current = true
+    const mediaIds: string[] = []
+    for (const [index, attachment] of attachments.entries()) {
+      let id = attachment.mediaId
+      if (!id) {
+        setProgress(`正在上传图片 ${index + 1}/${attachments.length}…`)
+        const uploaded = await uploadMedia(attachment.file, 'feedback', undefined, attachment.key)
+        if (!alive.current) return
+        if (!uploaded.ok) {
+          setError(`第 ${index + 1} 张图片上传失败，请重试或移除后提交。${failText(uploaded)}`)
+          setBusy(false); busyRef.current = false; setProgress(''); return
+        }
+        id = uploaded.value.id
+        setAttachments(current => current.map(item => item.key === attachment.key ? { ...item, mediaId: id } : item))
+      }
+      mediaIds.push(id)
+    }
+    setProgress('提交中…')
     const result = await createFeedback({
       category,
       content: trimmed,
       contact: contact.trim() || undefined,
       pageContext: pageContext || undefined,
       appVersion: APP_VERSION,
+      mediaIds,
     })
+    if (!alive.current) return
     setBusy(false)
+    busyRef.current = false
+    setProgress('')
     if (!result.ok) {
       // 会话过期与服务端拒绝分开说：前者能自己恢复（重新登录），后者要说清哪里不合规
       setError(result.status === 401 ? '登录已过期，请重新登录后再提交；内容不会丢。' : failText(result))
       return
     }
     setDone(true)
+    setAttachments([])
   }
 
   function again() {
@@ -84,6 +126,8 @@ export function FeedbackScreen() {
     setContact('')
     setFieldError('')
     setError('')
+    setAttachments([])
+    setImageError('')
   }
 
   const header = (
@@ -145,7 +189,7 @@ export function FeedbackScreen() {
         <h1>有问题？想法？直接说。</h1>
         <p className="fb__lede">管理员会在管理端看到你提交的内容；带 * 的是必填。</p>
 
-        <fieldset className="fb__group">
+        <fieldset className="fb__group" disabled={busy}>
           <legend>
             反馈类型 <b aria-hidden="true">*</b>
           </legend>
@@ -167,7 +211,7 @@ export function FeedbackScreen() {
           </div>
         </fieldset>
 
-        <fieldset className="fb__group">
+        <fieldset className="fb__group" disabled={busy}>
           <label htmlFor="fb-content">
             具体说说 <b aria-hidden="true">*</b>
           </label>
@@ -205,7 +249,22 @@ export function FeedbackScreen() {
           )}
         </fieldset>
 
-        <fieldset className="fb__group">
+        <fieldset className="fb__group fb__images" disabled={busy}>
+          <legend>添加图片 <span className="fb__optional">（选填，{attachments.length}/3）</span></legend>
+          <p id="fb-image-help" className="fb__imageHelp">可上传问题截图，每张不超过 5 MB；图片仅提交者和管理员可查看。</p>
+          <input ref={fileInput} className="fb__fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="选择反馈图片" aria-describedby="fb-image-help" disabled={busy || attachments.length >= 3}
+            onChange={event => { selectImages(event.target.files); event.target.value = '' }} />
+          <div className="fb__imageGrid">
+            {attachments.map((attachment, index) => <div key={attachment.key} className="fb__imageTile">
+              <DraftImage file={attachment.file} index={index} />
+              <button type="button" className="fb__imageRemove" aria-label={`移除第 ${index + 1} 张图片`} disabled={busy} onClick={() => { setAttachments(current => current.filter(item => item.key !== attachment.key)); setImageError('') }}><IconClose size={18} /></button>
+            </div>)}
+            {attachments.length < 3 && <button type="button" className="fb__imageAdd" disabled={busy} onClick={() => fileInput.current?.click()} aria-describedby="fb-image-help"><IconImage size={26} /><span>添加图片</span></button>}
+          </div>
+          {imageError && <p className="fb__error" role="alert">{imageError}</p>}
+        </fieldset>
+
+        <fieldset className="fb__group" disabled={busy}>
           <label htmlFor="fb-contact">
             联系方式 <span className="fb__optional">（选填）</span>
           </label>
@@ -235,10 +294,21 @@ export function FeedbackScreen() {
         )}
 
         <button className="fb__primary" type="submit" disabled={!canSubmit} data-fb-submit>
-          {busy ? '提交中…' : '提交给管理员'}
+          {busy ? progress || '提交中…' : '提交给管理员'}
         </button>
+        {busy && <p className="fb__imageHelp" role="status">{progress}</p>}
         <p className="fb__footnote">提交后可在管理端「用户反馈」里被看到与处理。</p>
       </form>
     </Screen>
   )
+}
+
+function DraftImage({ file, index }: { file: File; index: number }) {
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const preview = URL.createObjectURL(file)
+    if (image.current) image.current.src = preview
+    return () => URL.revokeObjectURL(preview)
+  }, [file])
+  return <img ref={image} alt={`反馈图片 ${index + 1}：${file.name}`} />
 }
