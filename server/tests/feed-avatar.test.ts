@@ -27,7 +27,7 @@ try {
     create table places(id uuid primary key, latitude numeric, longitude numeric, name text default '图书馆', enabled boolean default true);
     create table posts(id uuid primary key, author_name text, author_id uuid, body text default '',
       place text, place_id uuid, client_request_id uuid unique, created_at timestamptz default now(), image_mode text default 'photo',
-      is_anonymous boolean default false, allow_anonymous_comments boolean default true, status text default 'published', open_count int default 0);
+      is_anonymous boolean default false, allow_anonymous_comments boolean default true, status text default 'published', review_note text, open_count int default 0);
     create table post_daily_stats(post_id uuid, day date, impressions int, opens int);
     create table likes(post_id uuid, user_id uuid);
     create table comments(post_id uuid, status text);
@@ -136,7 +136,12 @@ try {
   const titledId = created.json().id
   assert.equal(created.json().title, '图书馆的落日')
   assert.equal(created.json().body, body)
-  assert.equal((await read('/api/posts/' + titledId)).title, '图书馆的落日')
+  assert.equal(created.json().status, 'pending_review', 'A new author still requires moderation when a title is present')
+  assert.equal((await read('/api/posts/' + titledId, headers)).title, '图书馆的落日')
+  assert.equal((await app.inject({ method: 'GET', url: '/api/posts/' + titledId })).statusCode, 404)
+  assert.equal((await read(`/api/posts?authorId=${owner}`, headers)).items.find((post: ApiPost) => post.id === titledId).title, '图书馆的落日')
+  // Simulate approval before checking public/favourite title propagation.
+  await pool.query("update posts set status='published' where id=$1", [titledId])
   assert.equal((await read('/api/posts/' + id)).title, null, 'Historical posts stay untitled')
   const titledList = (await read('/api/posts')).items.find((post: ApiPost) => post.id === titledId)
   assert.equal(toFeedPost(titledList).title, '图书馆的落日')

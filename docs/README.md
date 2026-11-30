@@ -33,6 +33,7 @@
 
 ## 测试与验收
 
+- [运营任务、BUG 补录与证据流程](test/operations/README.md)
 - [测试文档入口](test/README.md)
 - [BJTU TimeMap 验收测试用例与执行记录](test/BJTU%20TimeMap验收测试用例.md)
 - [地图分级与地点数据本地实施记录](test/地图分级与地点数据本地实施记录-2026-11-05.md)

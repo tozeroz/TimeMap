@@ -67,11 +67,7 @@ import { AdminStoriesPanel, AdminCheckinsPanel } from './AdminCuration'
  *     各列表，而不是只改本地那一行
  *   · 操作记录包含管理员、对象、时间、动作
  */
-<<<<<<< HEAD
-type PanelKey = 'users' | 'reports' | 'feedback' | 'submissions' | 'posts' | 'activities' | 'projects' | 'places' | 'audit' | 'announcements'
-=======
-type PanelKey = 'review' | 'reports' | 'feedback' | 'submissions' | 'posts' | 'activities' | 'projects' | 'places' | 'audit' | 'announcements'
->>>>>>> origin/main
+type PanelKey = 'users' | 'review' | 'reports' | 'feedback' | 'submissions' | 'posts' | 'activities' | 'projects' | 'places' | 'audit' | 'announcements'
 
 const PANELS: { key: PanelKey; label: string }[] = [
   { key: 'users', label: '用户统计' },
@@ -134,11 +130,8 @@ export function AdminScreen() {
         ))}
       </nav>
 
-<<<<<<< HEAD
       {panel === 'users' && <UserStatsPanel />}
-=======
       {panel === 'review' && <ReviewPanel />}
->>>>>>> origin/main
       {panel === 'reports' && <ReportsPanel />}
       {panel === 'announcements' && <AdminAnnouncementsPanel />}
       {panel === 'submissions' && <SubmissionsPanel />}

@@ -664,10 +664,11 @@ export function queueReportRecheck(pool: Queryable, targetType: 'post' | 'commen
   void (async () => {
     try {
       const table = targetType === 'post' ? 'posts' : 'comments'
-      const t = await pool.query(`select id, author_id, body, status from ${table} where id = $1`, [targetId])
+      const t = await pool.query(`select id, author_id, body, status${targetType === 'post' ? ', title' : ''} from ${table} where id = $1`, [targetId])
       const row = t.rows[0]
       if (!row || row.status !== 'published') return
-      let verdict = await moderateText(pool, String(row.body ?? ''), {
+      const text = targetType === 'post' && row.title ? `${row.title}\n${row.body ?? ''}` : String(row.body ?? '')
+      let verdict = await moderateText(pool, text, {
         targetType,
         targetId,
         authorId: (row.author_id as string | null) ?? null,
