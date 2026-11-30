@@ -91,6 +91,23 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
     return g
   }
 
+  // 注册账号统计：仅普通用户；测试账号尚无独立标记，因此也会计入。
+  app.get('/api/admin/user-stats', async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const g = await requireAdmin(req)
+    if (!g.ok) return fail(reply, g)
+    try {
+      const result = await db.pool.query<{ n: string }>(
+        "select count(*)::text as n from users where role = 'student'",
+      )
+      return { registeredUsers: Number(result.rows[0]!.n) }
+    } catch (err) {
+      if (db.noteFailure(err) === 'transient') return ctx.dbUnavailable(reply, err)
+      req.log.error({ err }, 'admin user stats failed')
+      return reply.code(500).send({ error: 'user_stats_failed' })
+    }
+  })
+
   async function audit(
     client: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
     actorId: string,
@@ -171,6 +188,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
         author_name: string
         author_avatar_media_id?: string | null
         author_id: string | null
+        title: string | null
         body: string
         place: string | null
         place_id: string | null
@@ -182,7 +200,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
         is_anonymous: boolean
         open_count: number
       }>(
-        `select p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.body, p.place, p.place_id, p.created_at,
+        `select p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.body, p.title, p.place, p.place_id, p.created_at,
                 (select count(*) from likes l where l.post_id = p.id)::text as like_count,
                 (select count(*) from comments c where c.post_id = p.id and c.status='published')::text as comment_count,
                 exists (select 1 from likes l2 where l2.post_id = p.id and l2.user_id = $1::uuid) as liked_by_me,
@@ -204,6 +222,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
           // 匿名帖（033）：收藏列表也要遮罩，否则"收藏了谁的匿名帖"直接暴露作者
           ...publicAuthor(row, g.user.userId),
           authorAvatarMediaId: row.is_anonymous ? null : (row.author_avatar_media_id ?? null),
+          title: row.title ?? null,
           body: row.body,
           place: row.place,
           placeId: row.place_id,
@@ -817,6 +836,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
         id: string
         author_name: string
         body: string
+        title: string | null
         place: string | null
         status: string
         removed_reason: string | null
@@ -828,7 +848,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
           但额外返回 `anonymous`，让审核知道「这条在用户侧显示为匿名」，
           避免管理员以为用户名字被改坏了。
         */
-        `select id, author_name, is_anonymous, body, place, status, removed_reason, created_at
+        `select id, author_name, is_anonymous, body, title, place, status, removed_reason, created_at
            from posts order by created_at desc limit ${LIST_LIMIT}`,
       )
       return {
@@ -836,6 +856,7 @@ export function registerTimemapRoutes(ctx: TimemapCtx): void {
           id: row.id,
           author: row.author_name,
           anonymous: row.is_anonymous === true,
+          title: row.title ?? null,
           body: row.body,
           place: row.place,
           status: row.status,

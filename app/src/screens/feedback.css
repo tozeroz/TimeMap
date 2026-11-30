@@ -231,3 +231,14 @@
   width: auto;
   padding: 0 18px;
 }
+
+.fb__images legend { margin-bottom: 8px; }
+.fb__imageHelp { margin: 0; color: var(--c-text-2); font-size: 13px; line-height: 1.6; }
+.fb__fileInput { display: none; }
+.fb__imageGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.fb__imageTile, .fb__imageAdd { position: relative; aspect-ratio: 1; min-width: 0; border-radius: var(--r-md); background: var(--c-surface-sunken); }
+.fb__imageTile > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.fb__imageAdd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--c-input-border); color: var(--c-text-2); font-size: 13px; }
+.fb__imageRemove { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--c-text); color: var(--c-surface); }
+.fb__images button:disabled { opacity: .6; cursor: wait; }
+.fb__images button:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 3px; }

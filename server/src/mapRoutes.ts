@@ -35,7 +35,7 @@ function placeTree(previewHierarchy = false) { return `with recursive stored_pla
   union
   select t.root, p.id from tree t join map_places p on p.parent_place_id=t.id where p.enabled
 )` }
-const POST_SELECT = `p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.body, p.place, p.place_id, p.created_at, p.image_mode,
+const POST_SELECT = `p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.body, p.title, p.place, p.place_id, p.created_at, p.image_mode,
   pl.latitude as place_lat, pl.longitude as place_lng,
   (select count(*)::int from likes l where l.post_id=p.id) as like_count,
   (select count(*)::int from comments c where c.post_id=p.id and c.status='published') as comment_count,
@@ -48,7 +48,7 @@ const ORDER = `(q.created_at >= $2::timestamptz - interval '30 days') desc,
   q.like_count desc, q.created_at desc, q.id asc`
 
 export interface PostRow {
-  id: string; author_name: string; author_id: string | null; is_anonymous: boolean; body: string; place: string | null;
+  id: string; author_name: string; author_id: string | null; is_anonymous: boolean; title: string | null; body: string; place: string | null;
   place_id: string; created_at: Date | string; image_mode: string; place_lat: number | null;
   place_lng: number | null; like_count: number; comment_count: number; map_media_id: string | null; images: unknown;
   /* 2026-11-06：点击数（迁移 036）。地图卡片目前不展示，但保持与其它列表同形 */
@@ -62,7 +62,7 @@ export interface PostRow {
  */
 function post(row: PostRow, meId: string | null) {
   return { id: row.id, ...publicAuthor(row, meId),
-    authorAvatarMediaId: row.is_anonymous ? null : (row.author_avatar_media_id ?? null), body: row.body,
+    authorAvatarMediaId: row.is_anonymous ? null : (row.author_avatar_media_id ?? null), title: row.title ?? null, body: row.body,
     place: row.place, placeId: row.place_id, createdAt: new Date(row.created_at).toISOString(),
     imageMode: row.image_mode, placeLat: row.place_lat === null ? null : Number(row.place_lat),
     placeLng: row.place_lng === null ? null : Number(row.place_lng), likeCount: Number(row.like_count),

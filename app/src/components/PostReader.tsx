@@ -137,7 +137,7 @@ export function PostReader(p: Props) {
   }, [p.busy, sheet])
   useEffect(() => { if (!p.draft && list.current) list.current.scrollTop = 0 }, [p.draft])
 
-  return <div className="reader" data-feed-id={post.id}>
+  return <div className={`reader${post.title ? ' reader--titled' : ''}`} data-feed-id={post.id}>
     <div className="reader__base">
       <header className="reader__header">
         <button onClick={() => goBack('campus')} aria-label="返回"><IconBack size={26} /></button>
@@ -170,8 +170,9 @@ export function PostReader(p: Props) {
           {broken === image.id ? <div className="reader__imageError"><p>图片加载失败</p><button onClick={() => { setBroken(null); setAttempt(a => a + 1) }}>重新加载</button></div> : <img key={`${image.id}:${attempt}`} src={mediaUrl(image.id)} tabIndex={0} role="button" onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreview(true) } }} alt={`${post.place ?? '校园'}的照片，第 ${index + 1} 张`} onError={() => setBroken(image.id)} onClick={() => { if (!moved.current) setPreview(true) }} />}
           {images.length > 1 && <><span className="reader__counter">{index + 1}/{images.length}</span><div className="reader__imageNav"><button aria-label="上一张图片" disabled={index === 0} onClick={() => changeImage(index - 1)}>‹</button><button aria-label="下一张图片" disabled={index === images.length - 1} onClick={() => changeImage(index + 1)}>›</button></div><div className="reader__dots" aria-hidden="true">{images.map((m, i) => <i className={i === index ? 'active' : ''} key={m.id} />)}</div></>}
           {image.height && image.width && image.height / image.width > 2.5 ? <span className="reader__swipeHint">点击查看长图</span> : sourceIndex >= 0 && sourceIndex < feedBrowse.ids.length - 1 && !feedBrowse.switched && <span className="reader__swipeHint"><span>⌃</span>上滑浏览下一条</span>}
-        </div> : <div className="reader__paper"><span className="reader__eyebrow">CAMPUS MEMORIES · 校园记忆</span><p>{post.body}</p><span className="reader__paperMark">BJTU TimeMap</span><button onClick={() => setSheet('body')}>展开全文</button></div>}
-        {images.length > 0 && post.body && <section className="reader__caption">
+        </div> : <div className="reader__paper"><span className="reader__eyebrow">CAMPUS MEMORIES · 校园记忆</span>{post.title && <h1 className="reader__title">{post.title}</h1>}<p>{post.body}</p><span className="reader__paperMark">BJTU TimeMap</span><button onClick={() => setSheet('body')}>展开全文</button></div>}
+        {images.length > 0 && (post.title || post.body) && <section className="reader__caption">
+          {post.title && <h1 className="reader__title">{post.title}</h1>}
           <button className="reader__bodyOpen" onClick={() => setSheet('body')} aria-label="展开全文"><p>{post.body}</p>{post.body.length > 70 && <span>展开全文</span>}</button>
         </section>}
       </main>
@@ -210,7 +211,7 @@ export function PostReader(p: Props) {
           {chars > 450 && <p className="reader__limit" role="status">{chars}/500{chars > 500 ? '，请缩减后发送' : ''}</p>}
         </form>
       </>}
-      {sheet === 'body' && <div className="reader__fullBody"><p>{post.body}</p><time>{relativeTime(post.createdAt)}{post.place ? ` · ${post.place}` : ''}</time></div>}
+      {sheet === 'body' && <div className="reader__fullBody">{post.title && <h2 className="reader__title">{post.title}</h2>}<p>{post.body}</p><time>{relativeTime(post.createdAt)}{post.place ? ` · ${post.place}` : ''}</time></div>}
       {sheet === 'more' && <div className="reader__menu"><button data-feed-share onClick={() => { close(); p.onShare() }}>分享这段记忆</button><button data-post-more onClick={() => { close(); p.onMore() }} data-post-delete={post.authorId === me?.id ? '' : undefined}>{post.authorId === me?.id ? '删除帖子' : '举报帖子'}</button></div>}
     </Sheet>}
     {preview && <PhotoViewer label="帖子图片预览" photos={images.map((m, i) => ({ key: m.id, src: mediaUrl(m.id), title: `第 ${i + 1} 张`, meta: post.place }))} index={index} onIndexChange={changeImage} onClose={() => setPreview(false)} />}

@@ -32,6 +32,9 @@ try {
     const privateUpload=await app.inject(form(jpeg,{fileFirst,purpose:'chat'}))
     assert.equal(privateUpload.statusCode,200,privateUpload.body)
     assert.equal(privateUpload.json().scope,'private','Late purpose must not default to public')
+    const feedbackUpload=await app.inject(form(jpeg,{fileFirst,purpose:'feedback'}))
+    assert.equal(feedbackUpload.statusCode,200,feedbackUpload.body)
+    assert.equal(feedbackUpload.json().scope,'private','Feedback screenshots must not become public')
   }
   const malformed=await app.inject(form(jpeg.subarray(0,jpeg.length-2)))
   assert.equal(malformed.statusCode,400);assert.equal(malformed.json().error,'not_an_image')

@@ -8,6 +8,8 @@ import projectDetailsSql from './migrations/041_project_details.sql'
 import projectContentEnrichmentSql from './migrations/042_project_content_enrichment.sql'
 import commentAnonymousSql from './migrations/042_comment_anonymous.sql'
 import userFeedbackSql from './migrations/043_user_feedback.sql'
+import feedbackImagesSql from './migrations/050_feedback_images.sql'
+import postTitlesSql from './migrations/051_post_titles.sql'
 import release142Sql from './migrations/044_release_1_4_2.sql'
 import placeGinkgoPositionSql from './migrations/045_place_ginkgo_position.sql'
 import initSql from './migrations/001_init.sql'
@@ -210,6 +212,8 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
   { version: '047_map_curation', sql: mapCurationSql },
   // 银杏大道定位修正。
   { version: '045_place_ginkgo_position', sql: placeGinkgoPositionSql },
+  { version: '050_feedback_images', sql: feedbackImagesSql },
+  { version: '051_post_titles', sql: postTitlesSql },
 ]
 
 /** 每个迁移内容的 SHA-256：用于检测「已应用的迁移文件被改动」（审核记录 08 第 3 点） */

@@ -82,6 +82,7 @@ const UPLOAD_TIMEOUT_MS = 20000
 
 /** 服务端返回的帖子形状（与 server/src/index.ts 的 JSON 一一对应） */
 export interface ApiPost {
+  title?: string | null
   id: string
   author: string
   /** M2 起由服务端会话决定；M1 历史帖子为 null（当时没有可信身份） */
@@ -367,7 +368,7 @@ export interface ApiUploadedMedia {
  */
 export async function uploadMedia(
   file: File | Blob,
-  purpose: 'post' | 'chat' | 'activity' | 'avatar' | 'activity-submission',
+  purpose: 'post' | 'chat' | 'activity' | 'avatar' | 'activity-submission' | 'feedback',
   /**
    * 语音时长（毫秒）。**仅音频需要传**，且服务端会强制：
    * audio/webm 必须带正时长、image/* 禁止带。（审核记录 35）
@@ -865,6 +866,7 @@ export function patchMyProfile(input: ProfileUpdate): Promise<ApiResult<ApiProfi
  *     ⚠️ 服务端**不因重放而报错**（返回 200 + 原帖 id），所以调用方不能只看 status。
  */
 export function createPost(input: {
+  title?: string
   body: string
   /** 必填：预设地点 id（管理员已启用）。缺省/非法都会被服务端 400 拒绝 */
   placeId: string
@@ -1161,6 +1163,11 @@ export function listMyActivityFavorites(): Promise<ApiResult<ApiActivity[]>> {
 // F07：管理端（role='admin' 才可用；非管理员服务端一律 403，前端隐藏入口只是 UI）
 // ---------------------------------------------------------------------------
 
+/** 普通用户账号数，不含管理员；包含尚未标记的测试账号。 */
+export function adminGetUserStats() {
+  return request<{ registeredUsers: number }>('/api/admin/user-stats')
+}
+
 /** 管理员：待处理/已处理举报列表 */
 export function adminListReports(
   status: 'pending' | 'resolved' = 'pending',
@@ -1191,6 +1198,7 @@ export function adminResolveReport(
 }
 
 export interface ApiAdminPost {
+  title?: string | null
   id: string
   author: string
   /** 匿名发布（033）：管理端仍能看到真实作者，这里标明「用户侧显示为匿名」 */
@@ -1589,6 +1597,7 @@ export function toFeedPost(p: ApiPost): FeedPost {
     author,
     anonymous,
     text: p.body,
+    title: p.title || undefined,
     // M4：帖子的真实图片。**这里此前是硬编码 `images: []`**，
     // 所以列表卡片从来没显示过图（后端当时也没返回）。现在统一走 mediaUrl(id)：
     // 公图 302 → Nginx 静态，私图 X-Accel，客户端不关心区别。
@@ -1637,6 +1646,7 @@ export interface ApiCommentNode extends ApiComment {
 }
 
 export interface ApiPostDetail {
+  title?: string | null
   imageMode?: 'photo' | 'sticker'
   id: string
   author: string
@@ -1827,6 +1837,7 @@ export async function unlikePost(postId: string): Promise<ApiResult<LikeState>> 
 // ===========================================================================
 
 export interface ApiPlacePost {
+  title?: string | null
   id: string
   author: string
   authorId: string | null
@@ -2236,6 +2247,7 @@ export interface ApiFeedback {
   id: string
   category: FeedbackCategory
   content: string
+  images: Array<{ id: string }>
   contact: string | null
   pageContext: string | null
   appVersion: string | null
@@ -2253,6 +2265,7 @@ export function createFeedback(input: {
   contact?: string
   pageContext?: string
   appVersion?: string
+  mediaIds?: string[]
 }) {
   return request<{ id: string; status: FeedbackStatus }>('/api/feedback', { method: 'POST', body: input })
 }

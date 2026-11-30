@@ -60,13 +60,13 @@ function PlaceCard({ posts, place, fix, onPlace, onPost, curated }: {
       }}>
       {slides.map(slide => <div className="md-locationSlide" key={slide.key} data-discovery-post={slide.post.id}>
         <button className="md-locationPhoto" aria-label={`查看${slide.post.author}在${name}的原帖`} onClick={() => onPost(slide.post)}>
-          {slide.imageId ? <Photo key={slide.imageId} id={slide.imageId}/> : <PostTextCover id={slide.post.id} text={slide.post.body} compact/>}
+          {slide.imageId ? <Photo key={slide.imageId} id={slide.imageId}/> : <PostTextCover id={slide.post.id} text={slide.post.title || slide.post.body} compact/>}
         </button>
         <p className="md-locationCredit">{slide.imageId ? '用户照片' : '文字记录'} · {slide.post.author} · {relativeTime(slide.post.createdAt)}</p>
       </div>)}
     </div>
     {slides.length > 1 && <div className="md-locationPaging"><button aria-label={`${name}上一项`} disabled={activeIndex === 0} onClick={() => move(activeIndex - 1)}>‹</button><span aria-live="polite">{activeIndex + 1} / {slides.length}</span><button aria-label={`${name}下一项`} disabled={activeIndex >= slides.length - 1} onClick={() => move(activeIndex + 1)}>›</button></div>}
-    {(curated?place?.description:current.post.body)&&<p className="md-locationSummary">{curated?place?.description:current.post.body.split('\n').find(line => line.trim())}</p>}
+    {(curated?place?.description:(current.post.title || current.post.body))&&<p className="md-locationSummary">{curated?place?.description:(current.post.title || current.post.body.split('\n').find(line => line.trim()))}</p>}
     <footer><button disabled={!placeId} onClick={() => placeId && onPlace(placeId)}>查看地点 →</button><button disabled={!placeId} onClick={() => placeId && onPlace(placeId)}>相关帖子 →</button></footer>
   </article>
 }

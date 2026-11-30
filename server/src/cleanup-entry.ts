@@ -175,6 +175,7 @@ interface UnattachedRow {
 const IN_USE_SQL = `
   not exists (select 1 from message_media mm where mm.media_id = m.id)
   and not exists (select 1 from activity_submission_revisions r where r.cover_image_id = m.id)
+  and not exists (select 1 from feedback_media fm where fm.media_id = m.id)
 `
 
 async function findUnattached(client: PoolClient, ttlHours: number): Promise<UnattachedRow[]> {

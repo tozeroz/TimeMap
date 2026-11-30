@@ -34,6 +34,7 @@ export function PublishScreen() {
   const [owner] = useState(() => getSession()?.user.id ?? 'guest')
   const [placeId, setPlaceId] = useState(route.query.placeId ?? '')
   const [text, setText] = useState(republish?.text ?? '')
+  const [title, setTitle] = useState(republish?.title ?? '')
   /**
    * 匿名发布（2026-11-05）。默认关闭 —— 匿名要用户显式选择，
    * 不能因为"默认更安全"就悄悄替用户决定（匿名会失去署名的社交价值，也可能被滥用）。
@@ -78,6 +79,7 @@ export function PublishScreen() {
   const sheetRef = useRef<HTMLDivElement>(null)
   const locked = publishing || Boolean(pendingSubmission) || sheet === 'drafts'
   const count = Array.from(text.trim()).length
+  const titleCount = Array.from(title.trim()).length
   // A previous render cannot be adopted while the current source/style is pending or failed.
   const sticker = stickerResult?.source === rawSticker && stickerResult.outline === outline ? stickerResult.dataUrl : ''
   const baseDisplay = adopted || rawSticker ? sticker || original : original
@@ -86,7 +88,7 @@ export function PublishScreen() {
   const hasImageText = Boolean(imageText.text.trim())
   const readyTextImage = textImage?.source === baseDisplay && textImage.key === imageTextKey ? textImage.dataUrl : ''
   const selectedPlace = places.find(p => p.id === placeId)
-  const canPublish = Boolean(text.trim() || original) && count <= 500 && places.some(p => p.id === placeId)
+  const canPublish = Boolean(text.trim() || original) && count <= 500 && titleCount <= 40 && places.some(p => p.id === placeId)
     && !publishing && !processing && !rendering && !busy && !sheet && !selectingSubject && (!rawSticker || (adopted && Boolean(sticker)))
     && imageTextCount <= 50 && (!hasImageText || Boolean(readyTextImage))
 
@@ -141,7 +143,7 @@ export function PublishScreen() {
     return () => { alive = false }
   }, [rawSticker, outline])
   useEffect(() => {
-    dirty.current = Boolean(text.trim() || original)
+    dirty.current = Boolean(title.trim() || text.trim() || original)
     const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.current) { e.preventDefault(); e.returnValue = '' } }
     const removeGuard = registerNavigationGuard((target) => {
       if (target === lastHash.current || !dirty.current) return true
@@ -156,7 +158,7 @@ export function PublishScreen() {
     })
     window.addEventListener('beforeunload', beforeUnload)
     return () => { window.removeEventListener('beforeunload', beforeUnload); removeGuard() }
-  }, [text, original])
+  }, [title, text, original])
   useEffect(() => () => { imageVersion.current++ }, [])
 
   useEffect(() => {
@@ -227,9 +229,9 @@ export function PublishScreen() {
     finally { if (version === imageVersion.current) { cutoutBusy.current = false; setProcessing(false) } }
   }
   function restore(d: PublishDraft) {
-    dirty.current = Boolean(d.text.trim() || d.original)
+    dirty.current = Boolean(d.title?.trim() || d.text.trim() || d.original)
     // 草稿没有地点时保留当前预选地点（例如从地图地点抽屉进入）
-    draftId.current = d.id; setText(d.text); setOriginal(d.original); setPlaceId(prev => d.placeId || prev)
+    draftId.current = d.id; setTitle(d.title ?? ''); setText(d.text); setOriginal(d.original); setPlaceId(prev => d.placeId || prev)
     setAnonymous(d.anonymous ?? false)
     setAllowAnonymousComments(d.allowAnonymousComments ?? true)
     setPendingSubmission(d.pendingSubmission)
@@ -250,7 +252,7 @@ export function PublishScreen() {
   async function exit(save: boolean) {
     setErr('')
     try {
-      if (save) await saveDraft({ id: draftId.current, text, original, placeId, stickerRequested: stickerRequested.current, anonymous, allowAnonymousComments, updatedAt: Date.now(), pendingSubmission, imageText })
+      if (save) await saveDraft({ id: draftId.current, title, text, original, placeId, stickerRequested: stickerRequested.current, anonymous, allowAnonymousComments, updatedAt: Date.now(), pendingSubmission, imageText })
       else await deleteDraft(draftId.current)
       leave()
     } catch { setErr('草稿保存失败，编辑内容仍保留。请检查存储空间后重试。') }
@@ -262,7 +264,7 @@ export function PublishScreen() {
       const source = adopted ? sticker : original
       const id = !pendingSubmission && source ? await mediaId(hasImageText ? readyTextImage : source) : undefined
       const mapMediaId = !pendingSubmission && source && hasImageText ? await mediaId(source) : undefined
-      const submission = pendingSubmission ?? { body: text.trim(), placeId, mediaIds: id ? [id] : [], ...(mapMediaId ? { mapMediaId } : {}), imageMode: adopted ? 'sticker' as const : 'photo' as const, clientRequestId: requestId.current, anonymous, allowAnonymousComments: anonymous || allowAnonymousComments }
+      const submission = pendingSubmission ?? { ...(title.trim() ? { title: title.trim() } : {}), body: text.trim(), placeId, mediaIds: id ? [id] : [], ...(mapMediaId ? { mapMediaId } : {}), imageMode: adopted ? 'sticker' as const : 'photo' as const, clientRequestId: requestId.current, anonymous, allowAnonymousComments: anonymous || allowAnonymousComments }
       setPendingSubmission(submission)
       const r = await createPost(submission)
       if (!r.ok) {
@@ -315,8 +317,11 @@ export function PublishScreen() {
         </button>}
       </section>
       <section className="pub__writing">
+        <div className="pub__titleLabel"><label htmlFor="pub-title">帖子标题 <span>（选填）</span></label><span id="pub-title-count" className={titleCount > 40 ? 'pub__hint--err' : ''}>{titleCount} / 40 字</span></div>
+        <input id="pub-title" className="pub__titleInput" data-pub-title type="text" value={title} disabled={locked} aria-describedby="pub-title-count" aria-invalid={titleCount > 40 || undefined} placeholder="为这段回忆起个标题" onChange={event => { setTitle(event.target.value); dirty.current = Boolean(event.target.value.trim() || text.trim() || original) }} />
+        {titleCount > 40 && <p className="pub__hint pub__hint--err" role="alert">标题最多 40 字，请精简后发布。</p>}
         <label className="ui-sr-only" htmlFor="pub-text">回忆正文</label>
-        <textarea id="pub-text" className="pub__textarea" data-pub-text aria-describedby="pub-text-count" aria-invalid={count > 500 || undefined} disabled={locked} value={text} rows={original ? 2 : 5} onChange={e => { dirty.current = Boolean(e.target.value.trim() || original); setText(e.target.value) }} placeholder="这里发生了什么，想和大家分享？" />
+        <textarea id="pub-text" className="pub__textarea" data-pub-text aria-describedby="pub-text-count" aria-invalid={count > 500 || undefined} disabled={locked} value={text} rows={original ? 2 : 5} onChange={e => { dirty.current = Boolean(title.trim() || e.target.value.trim() || original); setText(e.target.value) }} placeholder="这里发生了什么，想和大家分享？" />
         <p id="pub-text-count" className={`pub__counter ${count > 500 ? 'pub__hint--err' : ''}`}>{count} / 500<span className="ui-sr-only"> 字</span></p>
       </section>
       <section className="pub__media" aria-label="照片与图片编辑">
@@ -356,7 +361,7 @@ export function PublishScreen() {
       {sheet === 'image' && <><h2>添加图片</h2><Button variant="secondary" onClick={() => void chooseImage(true)}>拍照</Button><Button variant="secondary" onClick={() => void chooseImage(false)}>从相册选择</Button><Button variant="secondary" onClick={() => setSheet(null)}>取消</Button></>}
       {sheet === 'image-options' && <><h2>图片操作</h2><Button variant="secondary" onClick={() => { setTextEditorOpen(true); setSheet(null) }}>编辑图片文字</Button><Button variant="secondary" onClick={() => setSheet('image')}>更换图片</Button><Button variant="secondary" onClick={() => setSheet(null)}>取消</Button></>}
       {sheet === 'exit' && <><h2>保存这次记录？</h2><p>草稿保存在当前设备，贴纸恢复时需重新生成。</p><Button onClick={() => void exit(true)}>保存草稿并退出</Button><Button variant="danger" onClick={() => void exit(false)}>放弃编辑</Button><Button variant="secondary" onClick={() => { pendingRoute.current = null; setSheet(null) }}>继续编辑</Button></>}
-      {sheet === 'drafts' && <><h2>继续上次的记录</h2>{!draftReady && <p>读取草稿中…</p>}{drafts.map(d => <Button variant="secondary" key={d.id} onClick={() => restore(d)}>{d.text.slice(0, 30) || '图片草稿'} · {new Date(d.updatedAt).toLocaleDateString()}</Button>)}<Button variant="secondary" disabled={!draftReady} onClick={() => setSheet(null)}>新建帖子（保留已有草稿）</Button></>}
+      {sheet === 'drafts' && <><h2>继续上次的记录</h2>{!draftReady && <p>读取草稿中…</p>}{drafts.map(d => <Button variant="secondary" key={d.id} onClick={() => restore(d)}>{d.title || d.text.slice(0, 30) || '图片草稿'} · {new Date(d.updatedAt).toLocaleDateString()}</Button>)}<Button variant="secondary" disabled={!draftReady} onClick={() => setSheet(null)}>新建帖子（保留已有草稿）</Button></>}
       {err && <p className="pub__err" role="alert">{err}</p>}
     </div></div>}
   </Screen>

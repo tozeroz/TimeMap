@@ -813,7 +813,7 @@ export function CampusScreen() {
             {feed.filter((_, index) => index % 2 === column).map(p => <CampusPostCard browseIds={feed.map(item => item.id)}
               key={p.id} post={p} pending={pendingLikes.has(p.id)} local={isLocalPostId(p.id)}
               onLike={() => void onToggleLike(p)} onRemove={() => removeMyPost(p.id)}
-              onRepublish={() => { stashRepublish({ text: p.text, placeName: p.location }); navigate('publish') }}
+              onRepublish={() => { stashRepublish({ text: p.text, title: p.title, placeName: p.location }); navigate('publish') }}
             />)}
           </div>)}
         </div>

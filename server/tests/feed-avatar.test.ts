@@ -1,6 +1,7 @@
 /** Uses an isolated schema in a local PostgreSQL database. */
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { buildServer, type ServerDeps } from '../src/index.ts'
 import { anonymousPostName, publicAuthor } from '../src/anonymous.ts'
@@ -23,9 +24,9 @@ try {
       school_campus_id uuid, college_id uuid, enrollment_year int, updated_at timestamptz default now());
     create table sessions(id uuid primary key, user_id uuid, token_hash text,
       revoked_at timestamptz, expires_at timestamptz);
-    create table places(id uuid primary key, latitude numeric, longitude numeric);
+    create table places(id uuid primary key, latitude numeric, longitude numeric, name text default '图书馆', enabled boolean default true);
     create table posts(id uuid primary key, author_name text, author_id uuid, body text default '',
-      place text, place_id uuid, created_at timestamptz default now(), image_mode text default 'photo',
+      place text, place_id uuid, client_request_id uuid unique, created_at timestamptz default now(), image_mode text default 'photo',
       is_anonymous boolean default false, allow_anonymous_comments boolean default true, status text default 'published', open_count int default 0);
     create table post_daily_stats(post_id uuid, day date, impressions int, opens int);
     create table likes(post_id uuid, user_id uuid);
@@ -34,6 +35,7 @@ try {
     create table media(id uuid primary key, width int, height int, scope text, mime text, duration_ms int);
     create table post_media(post_id uuid, media_id uuid, purpose text, position int);
   `)
+  await pool.query(readFileSync('src/migrations/051_post_titles.sql', 'utf8'))
   const owner = randomUUID(), id = randomUUID(), anonymousId = randomUUID()
   await pool.query("insert into users(id,display_name) values($1,'tozero')", [owner])
   const token = randomUUID() + randomUUID()
@@ -122,6 +124,33 @@ try {
   assert.equal(commentAvatar({ author: '评论者', authorAvatarMediaId: null }), avatarFor('评论者'))
   assert.equal(commentAvatar({ author: '匿名同学 01', anonymous: true, authorAvatarMediaId: commentAvatarId }),
     commentAvatar({ author: '匿名同学 01', anonymous: true, authorAvatarMediaId: null }))
+  // Titles are stored separately from the full body and survive API round trips.
+  await pool.query("update users set display_name='标题作者' where id=$1", [owner])
+  const titlePlace = randomUUID()
+  await pool.query('insert into places(id) values($1)', [titlePlace])
+  const body = '这是一句很长的正文，应该保留为完整的内容而不再被当成标题。'.repeat(5)
+  const create = (title: unknown, clientRequestId = randomUUID()) => app.inject({ method: 'POST', url: '/api/posts', headers, payload: { title, body, placeId: titlePlace, clientRequestId } })
+  const requestId = randomUUID()
+  const created = await create('  图书馆的落日  ', requestId)
+  assert.equal(created.statusCode, 201, created.body)
+  const titledId = created.json().id
+  assert.equal(created.json().title, '图书馆的落日')
+  assert.equal(created.json().body, body)
+  assert.equal((await read('/api/posts/' + titledId)).title, '图书馆的落日')
+  assert.equal((await read('/api/posts/' + id)).title, null, 'Historical posts stay untitled')
+  const titledList = (await read('/api/posts')).items.find((post: ApiPost) => post.id === titledId)
+  assert.equal(toFeedPost(titledList).title, '图书馆的落日')
+  await pool.query('insert into favorites(post_id,user_id) values($1,$2)', [titledId, owner])
+  const favoriteResponse = await app.inject({ method: 'GET', url: '/api/me/favorites', headers })
+  assert.equal(favoriteResponse.json().items.find((post: ApiPost) => post.id === titledId).title, '图书馆的落日')
+  assert.equal((await create('另一个标题', requestId)).json().id, titledId)
+  assert.equal((await read('/api/posts/' + titledId)).title, '图书馆的落日', 'Retry must not change the original title')
+  assert.equal((await create('😀'.repeat(40))).statusCode, 201)
+  const untitled = await create('   ')
+  assert.equal(untitled.statusCode, 201)
+  assert.equal(untitled.json().title, null)
+  for (const invalid of ['长'.repeat(41), '😀'.repeat(41), '标题\n换行', 12, []]) assert.equal((await create(invalid)).statusCode, 400)
+  await assert.rejects(pool.query('update posts set title=$1 where id=$2', ['长'.repeat(41), titledId]), /check constraint/)
   // More than two full pages: latest and hot must eventually expose every published post.
   for (let i = 0; i < 126; i++) await pool.query(
     `insert into posts(id,author_id,author_name,created_at,status) values($1,$2,'分页',now()-($3::text||' hours')::interval,$4)`,

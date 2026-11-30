@@ -96,6 +96,7 @@ const LIST_LIMIT = 50
  */
 const POST_ALLOWED_KEYS = [
   'body',
+  'title',
   'placeId',
   'mediaIds',
   'clientRequestId',
@@ -117,6 +118,7 @@ const POST_MEDIA_MAX = 1
 const READINESS_EXEMPT = new Set(['/api/health', '/api/ready'])
 
 interface PostRow {
+  title: string | null
   map_media_id?: string | null
   image_mode: 'photo' | 'sticker'
   id: string
@@ -1042,7 +1044,7 @@ export function buildServer(deps: ServerDeps) {
         }
       >(
         `select * from (
-        select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.place, p.created_at, p.created_at::text as cursor_time, p.place_id,
+        select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.title, p.place, p.created_at, p.created_at::text as cursor_time, p.place_id,
                 -- ⭐ M5 WO#15（审核 57 批准）：地点的**经纬度**。
                 -- 为什么需要：地图页的标记按经纬度渲染（默认 provider=tencent 用
                 -- projectToContainer(LatLng)；RealMap 用 L.marker([lat,lng])），
@@ -1120,6 +1122,7 @@ export function buildServer(deps: ServerDeps) {
           // 匿名帖（033）：对外统一「匿名同学」，作者本人仍拿到自己的 authorId
           ...publicAuthor(row, meId),
           authorAvatarMediaId: row.is_anonymous ? null : (row.author_avatar_media_id ?? null),
+          title: row.title ?? null,
           body: row.body,
           imageMode: row.image_mode,
           mapMediaId: row.map_media_id ?? null,
@@ -1179,11 +1182,14 @@ export function buildServer(deps: ServerDeps) {
     }
 
     const body = typeof payload.body === 'string' ? payload.body.trim() : ''
+    const title = typeof payload.title === 'string' ? payload.title.trim() : ''
     const placeIdRaw = typeof payload.placeId === 'string' ? payload.placeId.trim() : ''
     const clientRequestIdRaw =
       typeof payload.clientRequestId === 'string' ? payload.clientRequestId.trim() : ''
 
     const errors: string[] = []
+    if (payload.title !== undefined && payload.title !== null && typeof payload.title !== 'string') errors.push('title 必须是文字')
+    if (Array.from(title).length > 40 || /[\r\n]/.test(title)) errors.push('标题最多 40 字，不能换行')
     if (Array.from(body).length > BODY_MAX) errors.push(`body 不能超过 ${BODY_MAX} 字`)
     // US-02：地点为必填项
     if (!placeIdRaw) errors.push('placeId 不能为空（所有帖子必须关联预设地点）')
@@ -1336,11 +1342,11 @@ export function buildServer(deps: ServerDeps) {
         // F04：place_id 必填（上面已校验启用）；place 为地点名快照；client_request_id 幂等键
         // 匿名（033）：is_anonymous 只影响**读模型**，真实 author_id 照常落库（审核需要）
         const r = await client.query<PostRow>(
-          `insert into posts (id, author_name, author_id, body, place, place_id, client_request_id, image_mode, is_anonymous, allow_anonymous_comments)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-           returning image_mode, id, author_name, author_id, body, place, created_at, is_anonymous, allow_anonymous_comments,
+          `insert into posts (id, author_name, author_id, body, place, place_id, client_request_id, image_mode, is_anonymous, allow_anonymous_comments, title)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           returning image_mode, id, author_name, author_id, body, title, place, created_at, is_anonymous, allow_anonymous_comments,
              (select u.avatar_media_id from users u where u.id = posts.author_id) as author_avatar_media_id`,
-          [id, session.displayName.slice(0, DISPLAY_MAX), session.userId, body, placeName, placeId, clientRequestId, imageMode, anonymous, anonymous || allowAnonymousComments],
+          [id, session.displayName.slice(0, DISPLAY_MAX), session.userId, body, placeName, placeId, clientRequestId, imageMode, anonymous, anonymous || allowAnonymousComments, title || null],
         )
 
         /* 挂媒体：position 按传入顺序递增（0..n-1），与 GET 的口径一致 */
@@ -1398,6 +1404,7 @@ export function buildServer(deps: ServerDeps) {
           // 发布响应也走同一套遮罩：作者本人拿到 authorId（前端据此能立即管理该帖），
           // 匿名帖的展示名同样是「匿名同学」—— 与刷新后的列表/详情保持一字不差。
           ...publicAuthor(row, session.userId),
+          title: row.title ?? null,
           body: row.body,
           imageMode: row.image_mode,
           mapMediaId: row.map_media_id ?? null,
@@ -1546,7 +1553,7 @@ export function buildServer(deps: ServerDeps) {
     const meId = s.kind === 'ok' ? s.user.userId : null
     try {
       const pr = await db.pool.query<PostRow & { status: string; place_id: string | null; open_count: number }>(
-        `select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.place, p.created_at, p.status, p.place_id,
+        `select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.title, p.place, p.created_at, p.status, p.place_id,
                 -- ⭐ WO#15：详情也要带地点坐标（原版 poi-detail 页有「距我N公里」，
                 -- 那需要地点经纬度 + 客户端自身位置）。
                 pl.latitude as place_lat, pl.longitude as place_lng
@@ -1617,6 +1624,7 @@ export function buildServer(deps: ServerDeps) {
         // 匿名帖（033）：与列表同一套遮罩（作者本人仍拿到 authorId）
         ...publicAuthor(post, meId),
         authorAvatarMediaId: post.is_anonymous ? null : (post.author_avatar_media_id ?? null),
+        title: post.title ?? null,
         body: post.body,
         imageMode: post.image_mode,
         mapMediaId: post.map_media_id ?? null,
@@ -2155,7 +2163,7 @@ export function buildServer(deps: ServerDeps) {
         }
       >(
         `select * from (
-           select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.place, p.created_at, p.place_id,
+           select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.title, p.place, p.created_at, p.place_id,
                   pl.latitude as place_lat, pl.longitude as place_lng,
                   (select count(*) from likes l where l.post_id = p.id)::text as like_count,
                   (select count(*) from comments c where c.post_id = p.id and c.status='published')::text as comment_count,
@@ -2218,6 +2226,7 @@ export function buildServer(deps: ServerDeps) {
           author: row.author_name,
           authorId: row.author_id,
           body: row.body,
+          title: row.title ?? null,
           imageMode: row.image_mode,
           mapMediaId: row.map_media_id ?? null,
           placeId: row.place_id,
@@ -2568,14 +2577,14 @@ export function buildServer(deps: ServerDeps) {
     //                         （见 submissionsRoutes.promoteCover），私有原件归属不变。
     const purpose = ((data.fields?.purpose as { value?: string } | undefined)?.value ?? 'post').trim()
     const scope =
-      purpose === 'chat' || purpose === 'activity-submission'
+      purpose === 'chat' || purpose === 'activity-submission' || purpose === 'feedback'
         ? 'private'
         : purpose === 'post' || purpose === 'activity' || purpose === 'place' || purpose === 'avatar'
           ? 'public'
           : null
     if (!scope) {
       reply.code(400)
-      return { error: 'bad_purpose', allowed: ['post', 'chat', 'activity', 'place', 'avatar', 'activity-submission'] }
+      return { error: 'bad_purpose', allowed: ['post', 'chat', 'activity', 'place', 'avatar', 'activity-submission', 'feedback'] }
     }
 
     /**
@@ -2660,6 +2669,9 @@ export function buildServer(deps: ServerDeps) {
     const ext = kind.ext
     if (purpose === 'avatar' && !kind.mime.startsWith('image/')) {
       return reply.code(400).send({ error: 'avatar_must_be_image' })
+    }
+    if (purpose === 'feedback' && !kind.mime.startsWith('image/')) {
+      return reply.code(400).send({ error: 'feedback_must_be_image' })
     }
 
     const sha256 = createHash('sha256').update(buf).digest('hex')
