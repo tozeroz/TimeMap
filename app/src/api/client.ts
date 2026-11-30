@@ -99,6 +99,12 @@ export interface ApiPost {
    */
   allowAnonymousComments?: boolean
   anonymous?: boolean
+  /**
+   * 内容的公开状态（迁移 050，2026-11-27）。
+   * `pending_review` = 已过机审、等管理员人工审核，**对其他人不可见**；
+   * 发布接口此时也会返回这个值 —— 前端必须据此提示"待审核"，不能假装发布成功。
+   */
+  status?: 'published' | 'pending_review' | 'rejected' | 'removed'
   body: string
   place: string | null
   /**
@@ -1416,18 +1422,28 @@ export async function requestLoginCode(phone: string): Promise<ApiResult<Request
   return { ok: true, value: { ok: true, ...r.value } }
 }
 
+/** 登录结果：`isNewUser` 只在**本次登录创建了新账号**时为 true（首次注册引导的触发依据） */
+export interface VerifyLoginResult {
+  user: SessionUser
+  isNewUser: boolean
+}
+
 /** 校验验证码并签发会话；成功后把会话写进本地 */
 export async function verifyLoginCode(
   phone: string,
   code: string,
-): Promise<ApiResult<SessionUser>> {
-  const r = await request<{ token: string; expiresAt: string; user: SessionUser }>(
+): Promise<ApiResult<VerifyLoginResult>> {
+  const r = await request<{ token: string; expiresAt: string; user: SessionUser; isNewUser?: boolean }>(
     '/api/auth/verify-code',
     { method: 'POST', body: { phone, code } },
   )
   if (!r.ok) return r
   setSession({ token: r.value.token, expiresAt: r.value.expiresAt, user: r.value.user })
-  return { ok: true, value: r.value.user }
+  /*
+    isNewUser 缺省按 false 处理：服务端没这个字段（旧版本/未升级）时**宁可不弹引导**，
+    也不要把一个老账号当成新用户弹一遍 —— 引导是可重看的，误弹一次却是骚扰。
+  */
+  return { ok: true, value: { user: r.value.user, isNewUser: r.value.isNewUser === true } }
 }
 
 /**
@@ -1596,6 +1612,7 @@ export function toFeedPost(p: ApiPost): FeedPost {
     id: p.id,
     author,
     anonymous,
+    status: p.status,
     text: p.body,
     title: p.title || undefined,
     // M4：帖子的真实图片。**这里此前是硬编码 `images: []`**，
@@ -1635,10 +1652,15 @@ export interface ApiComment {
   anonymous?: boolean
   isMine?: boolean
   isPostAuthor?: boolean
+  /** 迁移 050：评论同样可能停在待审核（对他人不可见） */
+  status?: 'published' | 'pending_review' | 'rejected' | 'removed'
   createdAt: string
   parentId: string | null
   /** 回复的目标昵称（来自 parent_id 指向的那条评论的作者）；顶层评论为 null */
   replyTo: string | null
+  /** 048：评论点赞。计数一律来自服务端，前端不得自己加减（与帖子 likeCount 同型） */
+  likeCount?: number
+  likedByMe?: boolean
 }
 
 export interface ApiCommentNode extends ApiComment {
@@ -1648,6 +1670,8 @@ export interface ApiCommentNode extends ApiComment {
 export interface ApiPostDetail {
   title?: string | null
   imageMode?: 'photo' | 'sticker'
+  /** 迁移 050：待审帖（作者可预览、他人 404）；其余同 /api/posts */
+  status?: 'published' | 'pending_review' | 'rejected' | 'removed'
   id: string
   author: string
   authorId: string | null
@@ -1827,6 +1851,23 @@ export async function likePost(postId: string): Promise<ApiResult<LikeState>> {
 /** 取消点赞（同样幂等） */
 export async function unlikePost(postId: string): Promise<ApiResult<LikeState>> {
   return request<LikeState>(`/api/posts/${encodeURIComponent(postId)}/like`, { method: 'DELETE' })
+}
+
+/**
+ * 评论点赞（048）：与帖子点赞**同一套语义与返回结构**（幂等、计数以服务端为准）。
+ * 分开写而不是复用 likePost，是因为帖子/评论是两条独立的产品规则：
+ * 将来任一侧要加限额或审计时，不该牵动另一侧。
+ */
+export async function likeComment(commentId: string): Promise<ApiResult<LikeState>> {
+  return request<LikeState>(`/api/comments/${encodeURIComponent(commentId)}/like`, {
+    method: 'POST',
+    body: {},
+  })
+}
+
+/** 取消评论点赞（同样幂等） */
+export async function unlikeComment(commentId: string): Promise<ApiResult<LikeState>> {
+  return request<LikeState>(`/api/comments/${encodeURIComponent(commentId)}/like`, { method: 'DELETE' })
 }
 
 // ===========================================================================
@@ -2281,4 +2322,37 @@ export function adminSetFeedbackStatus(id: string, status: FeedbackStatus, note?
     method: 'POST',
     body: { status, ...(note ? { note } : {}) },
   })
+}
+
+/** 待审核内容（/api/admin/review-queue 的一条） */
+export interface ReviewQueueItem {
+  type: 'post' | 'comment'
+  id: string
+  /** 评论才有：所属帖子 */
+  postId?: string
+  body: string
+  place?: string | null
+  author: string | null
+  anonymous: boolean
+  /** 机审给出的理由（疑似违规时非空） */
+  reviewNote: string | null
+  createdAt: string
+}
+
+export interface ReviewQueue {
+  posts: ReviewQueueItem[]
+  comments: ReviewQueueItem[]
+}
+
+export function adminListReviewQueue(): Promise<ApiResult<ReviewQueue>> {
+  return request<ReviewQueue>('/api/admin/review-queue')
+}
+
+export function adminReviewContent(
+  type: 'post' | 'comment',
+  id: string,
+  action: 'approve' | 'reject',
+  reason?: string,
+): Promise<ApiResult<{ id: string; type: string; status: string }>> {
+  return request(`/api/admin/review/${type}/${id}`, { method: 'POST', body: { action, reason } })
 }
