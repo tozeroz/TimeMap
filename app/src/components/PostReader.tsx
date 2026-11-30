@@ -139,10 +139,7 @@ export function PostReader(p: Props) {
   }, [p.busy, sheet])
   useEffect(() => { if (!p.draft && list.current) list.current.scrollTop = 0 }, [p.draft])
 
-<<<<<<< HEAD
   return <div className={`reader${post.title ? ' reader--titled' : ''}`} data-feed-id={post.id}>
-=======
-  return <div className="reader" data-feed-id={post.id}>
     {/*
       待审核（迁移 050）：作者自己能点进来预览，但**别人看不到**这条。
       不说明的话，作者会以为已经公开、还会去问朋友"你看到我发的了吗"。
@@ -152,7 +149,6 @@ export function PostReader(p: Props) {
         审核中，只有你自己能看到这条内容；通过后会出现在校园广场。
       </p>
     )}
->>>>>>> origin/main
     <div className="reader__base">
       <header className="reader__header">
         <button onClick={() => goBack('campus')} aria-label="返回"><IconBack size={26} /></button>

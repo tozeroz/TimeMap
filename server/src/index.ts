@@ -119,12 +119,9 @@ const POST_MEDIA_MAX = 1
 const READINESS_EXEMPT = new Set(['/api/health', '/api/ready'])
 
 interface PostRow {
-<<<<<<< HEAD
   title: string | null
-=======
   /** 迁移 050：内容审核状态（published / pending_review / rejected / removed） */
   status?: 'published' | 'pending_review' | 'rejected' | 'removed'
->>>>>>> origin/main
   map_media_id?: string | null
   image_mode: 'photo' | 'sticker'
   id: string
@@ -1065,11 +1062,7 @@ export function buildServer(deps: ServerDeps) {
         }
       >(
         `select * from (
-<<<<<<< HEAD
-        select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.title, p.place, p.created_at, p.created_at::text as cursor_time, p.place_id,
-=======
-        select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.place, p.created_at, p.status, p.created_at::text as cursor_time, p.place_id,
->>>>>>> origin/main
+        select (select pm.media_id from post_media pm where pm.post_id = p.id and pm.purpose = 'map') as map_media_id, p.image_mode, p.is_anonymous, p.allow_anonymous_comments, p.open_count, p.id, coalesce((select u.display_name from users u where u.id = p.author_id), p.author_name) as author_name, p.author_id, (select u.avatar_media_id from users u where u.id = p.author_id) as author_avatar_media_id, p.body, p.title, p.place, p.created_at, p.status, p.created_at::text as cursor_time, p.place_id,
                 -- ⭐ M5 WO#15（审核 57 批准）：地点的**经纬度**。
                 -- 为什么需要：地图页的标记按经纬度渲染（默认 provider=tencent 用
                 -- projectToContainer(LatLng)；RealMap 用 L.marker([lat,lng])），
@@ -1121,12 +1114,8 @@ export function buildServer(deps: ServerDeps) {
            -- ⭐ WO#15：地点坐标来自 places（left join，缺地点时两列为 null）
            left join places pl on pl.id = p.place_id
           where ($3::uuid is null or p.author_id = $3::uuid)
-<<<<<<< HEAD
             -- 按作者查询不能关联他人的匿名帖；本人「我的发布」仍可查看自己的匿名帖。
             and ($3::uuid is null or p.is_anonymous = false or p.author_id = $2::uuid)
-            -- F07/US-08：下架/删除的帖子同步退出所有公开面
-            and p.status = 'published'
-=======
             -- F07/US-08：下架/删除的帖子同步退出所有公开面；
             -- 迁移 050：作者查自己的帖子（?authorId=自己）时，**待审核**的也要能看到
             -- （否则「我的发布」里刚提交的内容凭空消失，用户会重复发布）
@@ -1134,7 +1123,6 @@ export function buildServer(deps: ServerDeps) {
               p.status = 'published'
               or (p.status = 'pending_review' and $3::uuid is not null and $3::uuid = $2::uuid)
             )
->>>>>>> origin/main
             -- CAMP-003：空数组 = 不过滤（"全部地标"）
             and (cardinality($4::uuid[]) = 0 or p.place_id = any($4::uuid[]))
             and ($5::timestamptz is null or (p.created_at,p.id) < ($5::timestamptz,$6::uuid))
@@ -1302,7 +1290,8 @@ export function buildServer(deps: ServerDeps) {
          其余内容先公开、后审（举报/巡查仍可下架）。
       机审超时或未配置时按 review 处理（fail-closed），宁慢勿漏。
      */
-    const ruleHit = scanRules(body)
+    const moderationText = title ? `${title}\n${body}` : body
+    const ruleHit = scanRules(moderationText)
     if (ruleHit) {
       // 被拦的内容不落库，但结论必须留痕（否则同一个违规文本无从追查）
       await recordModerationResult(db.pool, 'post', null, session.userId, {
@@ -1412,19 +1401,11 @@ export function buildServer(deps: ServerDeps) {
         // F04：place_id 必填（上面已校验启用）；place 为地点名快照；client_request_id 幂等键
         // 匿名（033）：is_anonymous 只影响**读模型**，真实 author_id 照常落库（审核需要）
         const r = await client.query<PostRow>(
-<<<<<<< HEAD
-          `insert into posts (id, author_name, author_id, body, place, place_id, client_request_id, image_mode, is_anonymous, allow_anonymous_comments, title)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-           returning image_mode, id, author_name, author_id, body, title, place, created_at, is_anonymous, allow_anonymous_comments,
+          `insert into posts (id, author_name, author_id, body, place, place_id, client_request_id, image_mode, is_anonymous, allow_anonymous_comments, status, review_note, title)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           returning image_mode, id, author_name, author_id, body, title, place, created_at, is_anonymous, allow_anonymous_comments, status,
              (select u.avatar_media_id from users u where u.id = posts.author_id) as author_avatar_media_id`,
-          [id, session.displayName.slice(0, DISPLAY_MAX), session.userId, body, placeName, placeId, clientRequestId, imageMode, anonymous, anonymous || allowAnonymousComments, title || null],
-=======
-          `insert into posts (id, author_name, author_id, body, place, place_id, client_request_id, image_mode, is_anonymous, allow_anonymous_comments, status, review_note)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-           returning image_mode, id, author_name, author_id, body, place, created_at, is_anonymous, allow_anonymous_comments, status,
-             (select u.avatar_media_id from users u where u.id = posts.author_id) as author_avatar_media_id`,
-          [id, session.displayName.slice(0, DISPLAY_MAX), session.userId, body, placeName, placeId, clientRequestId, imageMode, anonymous, anonymous || allowAnonymousComments, postStatus, null],
->>>>>>> origin/main
+          [id, session.displayName.slice(0, DISPLAY_MAX), session.userId, body, placeName, placeId, clientRequestId, imageMode, anonymous, anonymous || allowAnonymousComments, postStatus, null, title || null],
         )
 
         /* 挂媒体：position 按传入顺序递增（0..n-1），与 GET 的口径一致 */
@@ -1442,7 +1423,7 @@ export function buildServer(deps: ServerDeps) {
         await client.query('commit')
         inserted = true
         /* 落库之后把模型判定丢到后台（不阻塞响应）；判定结果只收紧状态，见 queueModeration 注释 */
-        queueModeration(db.pool, body, {
+        queueModeration(db.pool, moderationText, {
           targetType: 'post',
           targetId: id,
           authorId: session.userId,
@@ -1738,12 +1719,9 @@ export function buildServer(deps: ServerDeps) {
         // 匿名帖（033）：与列表同一套遮罩（作者本人仍拿到 authorId）
         ...publicAuthor(post, meId),
         authorAvatarMediaId: post.is_anonymous ? null : (post.author_avatar_media_id ?? null),
-<<<<<<< HEAD
         title: post.title ?? null,
-=======
         /* 迁移 050：作者预览自己的待审帖时，前端要知道"这是待审核而不是已公开" */
         status: post.status ?? 'published',
->>>>>>> origin/main
         body: post.body,
         imageMode: post.image_mode,
         mapMediaId: post.map_media_id ?? null,

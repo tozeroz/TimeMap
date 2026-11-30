@@ -20,11 +20,8 @@ export function CampusPostCard({ post, pending, local, onLike, onRemove, onRepub
   const image = post.images[0]
   const sticker = post.imageMode === 'sticker'
   const paperVariant = textCoverVariant(post.id)
-<<<<<<< HEAD
   const heading = post.title || post.text
-=======
   const awaitingReview = post.status === 'pending_review'
->>>>>>> origin/main
   return <article className={`square-card ${image ? 'square-card--image' : 'square-card--text'} ${sticker ? 'square-card--sticker' : ''} square-card--paper-${paperVariant} ${post.text.length <= 45 ? 'square-card--short' : ''}`} data-feed-id={post.id}>
     {/*
       待审核（迁移 050）：内容已提交但**别人看不到**。
