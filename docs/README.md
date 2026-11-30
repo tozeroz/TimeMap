@@ -33,6 +33,7 @@
 
 ## 测试与验收
 
+- [TimeMap 上线运营与 BUG 修复报告](test/operations/TimeMap上线运营与BUG修复报告.md)
 - [运营任务、BUG 补录与证据流程](test/operations/README.md)
 - [测试文档入口](test/README.md)
 - [BJTU TimeMap 验收测试用例与执行记录](test/BJTU%20TimeMap验收测试用例.md)

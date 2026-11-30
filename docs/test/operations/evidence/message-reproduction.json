@@ -1,0 +1,103 @@
+{
+  "capturedAt": "2026-11-30T09:26:11.362Z",
+  "node": "v22.20.0",
+  "platform": "win32",
+  "source": "git archive; shared installed dependencies; isolated local tests",
+  "dependencies": {
+    "react": "19.3.0",
+    "vite": "8.3.0",
+    "typescript": "6.0.3"
+  },
+  "results": [
+    {
+      "test": "TC-MSG-NAV",
+      "ref": "65601fe^",
+      "commit": "df3515d5c17a7fdd609bacd3318987ac09eec351",
+      "strictMode": true,
+      "expectedPass": false,
+      "passed": false,
+      "failure": "page.waitForURL: Timeout 2500ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/#/me\" until \"load\"\n============================================================",
+      "observedHash": "#/message?category=announcements",
+      "inboxRequests": 10,
+      "markReadRequests": 0,
+      "unreadBadgesAfterReturn": null,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-NAV-before.png"
+    },
+    {
+      "test": "TC-MSG-NAV",
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "strictMode": true,
+      "expectedPass": true,
+      "passed": true,
+      "failure": null,
+      "observedHash": "#/me",
+      "inboxRequests": 36,
+      "markReadRequests": 0,
+      "unreadBadgesAfterReturn": null,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-NAV-after.png"
+    },
+    {
+      "test": "TC-MSG-LOAD",
+      "ref": "97eb51f^",
+      "commit": "4ed1a45792dc1dc8119cbe3a91b44ef9e101f25f",
+      "strictMode": true,
+      "expectedPass": false,
+      "passed": false,
+      "failure": "locator.waitFor: Timeout 2500ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[aria-label=\"全部标记已读\"]:enabled') to be visible\u001b[22m\n",
+      "observedHash": "#/message",
+      "inboxRequests": 1,
+      "markReadRequests": 0,
+      "unreadBadgesAfterReturn": null,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-LOAD-before.png"
+    },
+    {
+      "test": "TC-MSG-LOAD",
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "strictMode": true,
+      "expectedPass": true,
+      "passed": true,
+      "failure": null,
+      "observedHash": "#/message",
+      "inboxRequests": 2,
+      "markReadRequests": 0,
+      "unreadBadgesAfterReturn": null,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-LOAD-after.png"
+    },
+    {
+      "test": "TC-MSG-READ",
+      "ref": "97eb51f^",
+      "commit": "4ed1a45792dc1dc8119cbe3a91b44ef9e101f25f",
+      "strictMode": false,
+      "expectedPass": false,
+      "passed": false,
+      "failure": null,
+      "observedHash": "#/message",
+      "inboxRequests": 3,
+      "markReadRequests": 0,
+      "unreadBadgesAfterReturn": 1,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-READ-before.png"
+    },
+    {
+      "test": "TC-MSG-READ",
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "strictMode": false,
+      "expectedPass": true,
+      "passed": true,
+      "failure": null,
+      "observedHash": "#/message",
+      "inboxRequests": 4,
+      "markReadRequests": 1,
+      "unreadBadgesAfterReturn": 0,
+      "pageErrors": [],
+      "screenshot": "TC-MSG-READ-after.png"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "capturedAt": "2026-11-30T09:16:53.177Z",
+  "node": "v22.20.0",
+  "platform": "win32",
+  "source": "git archive; shared installed dependencies; isolated local tests",
+  "results": [
+    {
+      "ref": "f3bfbec^",
+      "commit": "20f169d83a0c8de30eee638b2cca316ffe2c84b9",
+      "test": "TC-AVATAR-SYNC",
+      "expectedPass": false,
+      "passed": false,
+      "observation": {
+        "surfaces": [
+          {
+            "author": "快照昵称",
+            "hasLatestAvatar": false
+          },
+          {
+            "author": "快照昵称",
+            "hasLatestAvatar": false
+          },
+          {
+            "author": "快照昵称",
+            "hasLatestAvatar": false
+          }
+        ],
+        "anonymousAvatarHidden": true
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "test": "TC-AVATAR-SYNC",
+      "expectedPass": true,
+      "passed": true,
+      "observation": {
+        "surfaces": [
+          {
+            "author": "最新昵称",
+            "hasLatestAvatar": true
+          },
+          {
+            "author": "最新昵称",
+            "hasLatestAvatar": true
+          },
+          {
+            "author": "最新昵称",
+            "hasLatestAvatar": true
+          }
+        ],
+        "anonymousAvatarHidden": true
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "65601fe^",
+      "commit": "df3515d5c17a7fdd609bacd3318987ac09eec351",
+      "test": "TC-ANON-PROFILE",
+      "expectedPass": false,
+      "passed": false,
+      "observation": {
+        "visitorCombinations": 8,
+        "anonymousFilteredCombinations": 0,
+        "ownerAccessPreserved": true
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "test": "TC-ANON-PROFILE",
+      "expectedPass": true,
+      "passed": true,
+      "observation": {
+        "visitorCombinations": 8,
+        "anonymousFilteredCombinations": 8,
+        "ownerAccessPreserved": true
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "60335e9^",
+      "commit": "5278e3aabbac078256d51b47b1bf9adf8993fd8e",
+      "test": "TC-MOD-IDEMPOTENT",
+      "expectedPass": false,
+      "passed": false,
+      "observation": {
+        "responseStatus": 404,
+        "response": {
+          "error": "not_found_or_not_pending"
+        }
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "test": "TC-MOD-IDEMPOTENT",
+      "expectedPass": true,
+      "passed": true,
+      "observation": {
+        "responseStatus": 200,
+        "response": {
+          "id": "c93c9476-445c-4598-84f3-3050676ae573",
+          "type": "post",
+          "status": "rejected",
+          "alreadyApplied": true
+        }
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "60335e9^",
+      "commit": "5278e3aabbac078256d51b47b1bf9adf8993fd8e",
+      "test": "TC-MOD-ASYNC",
+      "expectedPass": false,
+      "passed": false,
+      "observation": {
+        "responseCompletedWhileModelBlocked": false,
+        "controlledGateObservationMs": 348
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "test": "TC-MOD-ASYNC",
+      "expectedPass": true,
+      "passed": true,
+      "observation": {
+        "responseCompletedWhileModelBlocked": true,
+        "controlledGateObservationMs": 123
+      },
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "test": "TC-MOD-HARD-RULE",
+      "expectedPass": true,
+      "passed": true,
+      "observation": {
+        "responseStatus": 422,
+        "insertedRows": 0
+      },
+      "exitCode": 0,
+      "stderr": ""
+    }
+  ]
+}
