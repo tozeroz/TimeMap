@@ -1,0 +1,38 @@
+{
+  "capturedAt": "2026-11-30T09:18:35.737Z",
+  "node": "v22.20.0",
+  "platform": "win32",
+  "source": "git archive; shared installed dependencies; isolated local tests",
+  "results": [
+    {
+      "test": "TC-BUILD-STRICT",
+      "ref": "223081c^",
+      "commit": "abd938841775ffe13f2937347818dbd5431a479c",
+      "expectedPass": false,
+      "passed": false,
+      "exitCode": 2,
+      "stdout": "src/components/PostReader.tsx(147,11): error TS2339: Property 'status' does not exist on type 'ApiPostDetail'.\r\nsrc/screens/PublishScreen.tsx(323,27): error TS2345: Argument of type 'null' is not assignable to parameter of type 'SetStateAction<string>'.\r\n",
+      "stderr": ""
+    },
+    {
+      "test": "TC-BUILD-STRICT",
+      "ref": "223081c",
+      "commit": "223081ce5fd50dbb7939fc882deebe312f7a1b58",
+      "expectedPass": true,
+      "passed": true,
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "test": "TC-BUILD-STRICT",
+      "ref": "origin/main",
+      "commit": "5977c2300503216d3fa3946638f2b305c7f2f965",
+      "expectedPass": true,
+      "passed": true,
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ]
+}
