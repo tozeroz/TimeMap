@@ -1,0 +1,19 @@
+{
+  "capturedAt": "2026-12-03T16:52:15.627590+00:00",
+  "sourceCommit": "26b5f40",
+  "backupDir": "/srv/campus/backups/release-20261204-164731",
+  "backendSha256": "53afb21cca5426a625afe81d8bdcafed52bee31f28256c9f85a134cc7aba45f5",
+  "buildId": "20261204-005101-26b5f40",
+  "runtimeConfigurationUnchanged": true,
+  "ready": {
+    "status": "ready",
+    "db": "up",
+    "migrations": {
+      "applied": 58,
+      "expected": 58
+    },
+    "schema_state": "ready",
+    "detail": null
+  },
+  "service": "active"
+}

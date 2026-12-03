@@ -16,7 +16,7 @@ async function check(path, status = 200) {
   return text
 }
 let browser
-const result = { base, checks }
+const result = { source: 'read-only production HTTPS requests and browser inspection', base, checks }
 try {
   const redirect = await fetch('http://8.148.156.146/', { redirect: 'manual', signal: AbortSignal.timeout(15000) })
   assert.equal(redirect.status, 301)

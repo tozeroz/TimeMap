@@ -1,6 +1,6 @@
 # 运营与 BUG 证据入口
 
-更新日期：2026-12-03。负责人：待组长分配。
+更新日期：2026-12-04。负责人：待组长分配。
 
 ## 本期汇总报告
 
@@ -18,12 +18,12 @@
 | [#45](https://github.com/tozeroz/TimeMap/issues/45) | 消息加载与未读红点 | 上线前修复；两个根因已分别复现与验证 |
 | [#46](https://github.com/tozeroz/TimeMap/issues/46) | 旧帖子头像不同步 | 上线前修复；三处接口前后对照通过 |
 | [#47](https://github.com/tozeroz/TimeMap/issues/47) | 他人主页匿名帖子过滤 | 真正实现为 65601fe；8 种组合前后对照通过 |
-| [#53](https://github.com/tozeroz/TimeMap/issues/53) | FB-006 地图锚点漂移 | 真实反馈，分支修复并本地验证，待部署 |
-| [#54](https://github.com/tozeroz/TimeMap/issues/54) | FB-007 评论框增长 | 体验改进已实现，待手机复核 |
-| [#55](https://github.com/tozeroz/TimeMap/issues/55) | FB-008 完成填写 | 体验改进已实现，待手机复核 |
-| [#56](https://github.com/tozeroz/TimeMap/issues/56) | FB-009 验证码独立额度 | 分支修复及短信替身回归通过，待后端发布 |
+| [#53](https://github.com/tozeroz/TimeMap/issues/53) | FB-006 地图锚点漂移 | 12 月 4 日已发布，待用户设备复核 |
+| [#54](https://github.com/tozeroz/TimeMap/issues/54) | FB-007 评论框增长 | 三行上限已发布，待手机复核 |
+| [#55](https://github.com/tozeroz/TimeMap/issues/55) | FB-008 完成填写 | 已发布，待手机复核 |
+| [#56](https://github.com/tozeroz/TimeMap/issues/56) | FB-009 验证码独立额度 | 后端已发布，本地短信替身回归通过 |
 
-此表已更新至 12 月 3 日，后续进度以 Issue 为准。历史补录不自动计入当前运营阶段。
+此表已更新至 12 月 4 日，后续进度以 Issue 为准。历史补录不自动计入当前运营阶段。
 
 ## 日常流程
 
