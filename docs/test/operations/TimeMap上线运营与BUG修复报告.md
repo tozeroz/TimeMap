@@ -188,7 +188,7 @@ node tools/operations/verify-public-operation.mjs
 | --- | --- |
 | FB-006-ANCHOR-amap / raster | 实际高德 SDK 与 Leaflet，16 展开→12 收起→16 展开，逐轴误差 <2px，卡片点击回调不重复 |
 | FB-007-COMMENT-GROW | 单行、四行输入高度随内容增长 |
-| FB-007-COMMENT-RESET-LIMIT | 96px 上限滚动、删除缩短、发送清空恢复单行 |
+| FB-007-COMMENT-RESET-LIMIT | 最终上限三行（72px）、超出滚动、删除缩短、发送清空恢复单行；初版 96px 记录保留用于追溯 |
 | FB-008-FINISH-ENTRY | 完成填写入口在旧版不存在、新版可用 |
 | FB-008-BLUR-PRESERVE-NO-SUBMIT | 点击后解除输入焦点、正文不丢、提交次数为 0 |
 | FB-009-rotate-phone / rotate-ip | 独立号码/IP 配额，轮换其中一维不重置另一维 |
@@ -393,11 +393,15 @@ BUG-04 的真正实现位于混合提交 `65601fe` 的后端差异。`bee7a3d` �
 
 ### 实现与验证
 
-`PostReader` 在草稿或评论面板状态变化时测量 `scrollHeight`，更新实际高度；监测输入宽度变化以适应换行。CSS 统一单行最小高度 24px、最大 96px，超过后内部滚动。
+`PostReader` 在草稿或评论面板状态变化时测量 `scrollHeight`，更新实际高度；监测输入宽度变化以适应换行。最初实现单行最小高度 24px、最大 96px，超过后内部滚动。该初版实际结果如下，原始证据保留：
 
 - 单行 24px，4 行 96px。
 - 15 行时高度仍为 96px、滚动高度 360px、`overflow-y=auto`。
 - 删除回短评后恢复单行；发送后草稿清空，仍恢复单行。
+
+12 月 3 日根据用户补充的参考图，将最终上限调整为完整三行：行高 24px、上限 72px，输入较短时仍从单行增长。三行实测可视高度与内容高度均为 72px；第四行起保持 72px 并开启内部滚动。15 行内容高度 360px，可从顶部滚至 288px 再回到顶部；无手动换行的长文字也能自动换行并滚动，删除及发送后的高度复位通过。滚动边界使用 `overscroll-behavior-y: contain`，减少输入框滚动带动外层面板。
+
+追加证据：[三行上限回归](evidence/2026-12-03/feedback-browser-comment-after.json)、[三行完整显示截图](evidence/2026-12-03/comment-three-lines-comment-after.png)。此次复测沿用上述两个用例 ID，不增加 BUG 数或去重用例数。重复执行时在本轮 after 命令前设置 `$env:FEEDBACK_TEST_CASE = 'comment'`；仅执行评论用例并单独保存证据，避免覆盖原来的完整测试记录。
 
 这是按真实反馈完成的体验改进，单独统计，不虚增 BUG 数。
 
