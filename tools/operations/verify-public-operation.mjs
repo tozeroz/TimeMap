@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { readdirSync, existsSync } from 'node:fs'
 import { evidence, save, playwright } from './repro-support.mjs'
 
+const destination = process.env.OPERATIONS_EVIDENCE_DIR || evidence
+
 const base = 'https://8.148.156.146'
 const checks = []
 async function check(path, status = 200) {
@@ -51,7 +53,7 @@ try {
   result.browser = { viewport: '390x844', mounted: true, pageErrors: errors, screenshot: 'public-map-390.png' }
   // Show the running map without retaining user-post text in the screenshot.
   await page.addStyleTag({ content: '.rm__card,.md-sheet,.map-discovery-lite .md-sheet {visibility:hidden!important}' })
-  await page.screenshot({ path: join(evidence, 'public-map-390.png') })
+  await page.screenshot({ path: join(destination, 'public-map-390.png') })
   assert.deepEqual(errors, [])
   console.log(JSON.stringify(result))
-} finally { save('public-operation.json', result); await browser?.close() }
+} finally { save('public-operation.json', result, destination); await browser?.close() }

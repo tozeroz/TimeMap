@@ -46,6 +46,7 @@ export function FeedbackScreen() {
   const [imageError, setImageError] = useState('')
   const [progress, setProgress] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
+  const contentInput = useRef<HTMLTextAreaElement>(null)
   const busyRef = useRef(false)
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -216,6 +217,7 @@ export function FeedbackScreen() {
             具体说说 <b aria-hidden="true">*</b>
           </label>
           <textarea
+            ref={contentInput}
             id="fb-content"
             className="fb__textarea"
             data-fb-content
@@ -238,6 +240,8 @@ export function FeedbackScreen() {
           />
           <div className="fb__meta">
             <span>至少 {MIN} 字</span>
+            <button type="button" className="fb__finish" disabled={busy} aria-label="完成填写并收起键盘"
+              onClick={event => { contentInput.current?.blur(); event.currentTarget.blur() }}>完成填写</button>
             <span className={length > MAX ? 'is-over' : ''} data-fb-count>
               {length} / {MAX}
             </span>

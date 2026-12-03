@@ -30,6 +30,8 @@ export interface AppConfig {
   loginCodeTtlSeconds: number
   /** 同一手机号在窗口内最多请求几次验证码 */
   loginRequestMax: number
+  /** Shared-IP SMS budget; larger than the per-phone limit for campus networks. */
+  loginRequestIpMax: number
   /** 单条验证码最多允许校验失败几次（防 6 位码穷举） */
   loginVerifyMaxAttempts: number
   /** 限流窗口（秒） */
@@ -108,6 +110,7 @@ export function loadConfig(): AppConfig {
     loginCodeHmacKey: process.env.LOGIN_CODE_HMAC_KEY ?? '',
     loginCodeTtlSeconds: readInt('LOGIN_CODE_TTL_SECONDS', 300),
     loginRequestMax: readInt('LOGIN_REQUEST_MAX', 5),
+    loginRequestIpMax: readInt('LOGIN_REQUEST_IP_MAX', 30),
     loginVerifyMaxAttempts: readInt('LOGIN_VERIFY_MAX_ATTEMPTS', 5),
     loginWindowSeconds: readInt('LOGIN_WINDOW_SECONDS', 300),
     loginCodeSink: process.env.LOGIN_CODE_SINK ?? '/run/campus/login-codes',

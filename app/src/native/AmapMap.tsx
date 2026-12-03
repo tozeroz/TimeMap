@@ -152,6 +152,10 @@ export function AmapMap({
 
       for (const m of markers) {
         const el = buildMarkerElement(m)
+        // Keep the SDK anchor independent of card/label dimensions, which change during decluttering.
+        const anchor = document.createElement('div')
+        anchor.className = 'rm__anchor'
+        anchor.appendChild(el)
         el.style.zIndex = String(markerZIndex(m))
         // ⚠️ 触摸设备上高德的容器会对 touch 事件 preventDefault，浏览器不会补发 click，
         //    所以 pointerup 也要接（与 click 去重），否则真机点标记「没反应」。
@@ -164,11 +168,11 @@ export function AmapMap({
         }
         el.addEventListener('pointerup', (e) => fire(e))
         el.addEventListener('click', (e) => fire(e))
-        // anchor: bottom-center —— 图钉尖端落在坐标点上
+        // A zero-size top-left anchor stays at the coordinate; CSS pins the dynamic content above it.
         const marker = new AMap.Marker({
           position: [m.lng, m.lat],
-          content: el,
-          anchor: 'bottom-center',
+          content: anchor,
+          anchor: 'top-left',
           offset: new AMap.Pixel(0, 0),
           zIndex: 120,
         })

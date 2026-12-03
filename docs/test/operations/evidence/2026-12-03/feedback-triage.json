@@ -1,0 +1,109 @@
+{
+  "capturedAt": "2026-12-03T00:24:33.672764+08:00",
+  "total": 9,
+  "excludedDeploymentChecks": 2,
+  "operationalFeedback": 7,
+  "source": "Read-only repeatable-read query of the same user_feedback/feedback_media data used by the administrator UI; no production status changed",
+  "privacy": "Manually reviewed summaries and attachment hashes only; no account IDs, contacts, original photos or storage keys",
+  "feedback": [
+    {
+      "code": "FB-001",
+      "createdAt": "2026-11-20T11:19:16.282538+08:00",
+      "reportedVersion": "deploy-check",
+      "reportedCategory": "feature",
+      "adminStatus": "resolved",
+      "summary": "上线前的反馈功能部署验证",
+      "attachmentCount": 0,
+      "attachmentSha256": []
+    },
+    {
+      "code": "FB-002",
+      "createdAt": "2026-11-20T11:19:30.775274+08:00",
+      "reportedVersion": "deploy-check",
+      "reportedCategory": "feature",
+      "adminStatus": "resolved",
+      "summary": "上线前的反馈功能部署验证",
+      "attachmentCount": 0,
+      "attachmentSha256": []
+    },
+    {
+      "code": "FB-003",
+      "createdAt": "2026-11-27T15:00:27.987027+08:00",
+      "reportedVersion": "1.4.4",
+      "reportedCategory": "bug",
+      "adminStatus": "open",
+      "summary": "地图总览仍保留少量标记；地图范围与拖动卡顿体验",
+      "attachmentCount": 0,
+      "attachmentSha256": []
+    },
+    {
+      "code": "FB-004",
+      "createdAt": "2026-11-27T15:13:14.597962+08:00",
+      "reportedVersion": "1.4.4",
+      "reportedCategory": "bug",
+      "adminStatus": "resolved",
+      "summary": "选择地点的界面风格不统一",
+      "attachmentCount": 0,
+      "attachmentSha256": []
+    },
+    {
+      "code": "FB-005",
+      "createdAt": "2026-11-27T15:45:06.946128+08:00",
+      "reportedVersion": "1.4.4",
+      "reportedCategory": "bug",
+      "adminStatus": "open",
+      "summary": "希望自定义帖子标题，避免标题与正文推断混淆",
+      "attachmentCount": 1,
+      "attachmentSha256": [
+        "7e91cac2e65e7bf942768455e32146b58a5ebe4f0870edf6cbb1bfad09864e70"
+      ]
+    },
+    {
+      "code": "FB-006",
+      "createdAt": "2026-12-02T11:24:14.065679+08:00",
+      "reportedVersion": "1.4.5",
+      "reportedCategory": "bug",
+      "adminStatus": "open",
+      "summary": "网页版地图缩放后锚点漂移（附件显示高德地图）",
+      "attachmentCount": 1,
+      "attachmentSha256": [
+        "81664af8ab49508677d7c83184f1cbc2933f34b10e53ec7ce84670dfdb3a519e"
+      ]
+    },
+    {
+      "code": "FB-007",
+      "createdAt": "2026-12-02T11:26:05.051816+08:00",
+      "reportedVersion": "1.4.5",
+      "reportedCategory": "feature",
+      "adminStatus": "open",
+      "summary": "希望评论框随换行自动增高",
+      "attachmentCount": 2,
+      "attachmentSha256": [
+        "65726e1b0d79b8547efa418987ed1e731cb9c071524509e4f6bef6b42af30d51",
+        "582bddc46436e521acf75b8c5843755bf2d3acf3a6a75f9b415d569b48b529f6"
+      ]
+    },
+    {
+      "code": "FB-008",
+      "createdAt": "2026-12-02T11:27:09.67878+08:00",
+      "reportedVersion": "1.4.5",
+      "reportedCategory": "bug",
+      "adminStatus": "open",
+      "summary": "希望反馈正文增加完成填写/收起键盘入口；截图另显示一次图片上传格式错误",
+      "attachmentCount": 1,
+      "attachmentSha256": [
+        "02418d497985f6b13a2beb3016292a725026e7fb8ba789ce65eb0266adea63b7"
+      ]
+    },
+    {
+      "code": "FB-009",
+      "createdAt": "2026-12-02T11:27:41.277288+08:00",
+      "reportedVersion": "1.4.5",
+      "reportedCategory": "bug",
+      "adminStatus": "open",
+      "summary": "希望验证码增加防机器人措施",
+      "attachmentCount": 0,
+      "attachmentSha256": []
+    }
+  ]
+}

@@ -29,8 +29,9 @@ export function snapshot(ref) {
   }
   return { dir, commit }
 }
-export function save(name, data) {
-  writeFileSync(join(evidence, name), JSON.stringify({ capturedAt: new Date().toISOString(),
+export function save(name, data, destination = evidence) {
+  mkdirSync(destination, { recursive: true })
+  writeFileSync(join(destination, name), JSON.stringify({ capturedAt: new Date().toISOString(),
     node: process.version, platform: process.platform, source: 'git archive; shared installed dependencies; isolated local tests', ...data }, null, 2) + '\n')
 }
 export function playwright() {

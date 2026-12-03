@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { commentAvatar, postAvatar, mediaUrl, relativeTime, type ApiPostDetail, type ApiCommentNode } from '../api/client'
 import { getSession } from '../api/session'
 import { feedBrowse } from '../data/feedBrowse'
@@ -87,6 +87,25 @@ export function PostReader(p: Props) {
   const gesture = useRef<{ x: number; y: number; time: number; axis: 'x' | 'y' | null } | null>(null)
   const moved = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const area = input.current
+    if (!area || sheet !== 'comments') return
+    const resize = () => {
+      area.style.height = 'auto'
+      const max = Number.parseFloat(getComputedStyle(area).maxHeight) || 96
+      area.style.height = `${Math.min(area.scrollHeight, max)}px`
+      area.style.overflowY = area.scrollHeight > max ? 'auto' : 'hidden'
+    }
+    resize()
+    let width = area.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (area.clientWidth === width) return
+      width = area.clientWidth
+      resize()
+    })
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [p.draft, sheet])
   const wasBusy = useRef(false)
   const list = useRef<HTMLDivElement>(null)
   const sourceIndex = feedBrowse.ids.indexOf(post.id)

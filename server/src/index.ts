@@ -161,6 +161,8 @@ export interface ServerDeps {
   loginCodeHmacKey: string
   loginCodeTtlSeconds: number
   loginRequestMax: number
+  /** Aggregate request budget for one IP, shared across destination phone numbers. */
+  loginRequestIpMax?: number
   loginVerifyMaxAttempts: number
   loginWindowSeconds: number
   devSink: DevSink
@@ -200,8 +202,9 @@ export function buildServer(deps: ServerDeps) {
    */
   const allowed = new Set(deps.corsOrigins ?? DEFAULT_CORS_ORIGINS)
 
-  /** 请求验证码的限流（按 手机号+IP） */
+  /** Separate phone/IP budgets prevent either dimension being rotated to reset the other. */
   const requestLimiter = createRateLimiter(deps.loginRequestMax, deps.loginWindowSeconds * 1000)
+  const requestIpLimiter = createRateLimiter(deps.loginRequestIpMax ?? 30, deps.loginWindowSeconds * 1000)
   /** 校验验证码失败的限流（按 手机号） */
   const verifyLimiter = createRateLimiter(deps.loginVerifyMaxAttempts, deps.loginWindowSeconds * 1000)
   /**
@@ -420,14 +423,16 @@ export function buildServer(deps: ServerDeps) {
       return { error: 'invalid_phone', details: ['手机号格式不正确（仅支持中国大陆 +86，且需 1[3-9] 开头）'] }
     }
 
-    const limitKey = `${req.ip}|${phone}`
-    const limited = requestLimiter.hit(limitKey)
-    if (limited.limited) {
-      reply.header('retry-after', String(limited.retryAfterS))
+    const phoneLimit = requestLimiter.hit(phone)
+    const ipLimit = requestIpLimiter.hit(req.ip)
+    if (phoneLimit.limited || ipLimit.limited) {
+      const retryAfterS = Math.max(phoneLimit.retryAfterS, ipLimit.retryAfterS)
+      reply.header('retry-after', String(retryAfterS))
       reply.code(429)
-      return { error: 'too_many_requests', retryAfterS: limited.retryAfterS }
+      return { error: 'too_many_requests', retryAfterS }
     }
-    requestLimiter.fail(limitKey)
+    requestLimiter.fail(phone)
+    requestIpLimiter.fail(req.ip)
 
     const code = newLoginCode()
     const expiresAt = new Date(Date.now() + deps.loginCodeTtlSeconds * 1000)
@@ -3944,6 +3949,7 @@ async function main() {
     loginCodeHmacKey: cfg.loginCodeHmacKey,
     loginCodeTtlSeconds: cfg.loginCodeTtlSeconds,
     loginRequestMax: cfg.loginRequestMax,
+    loginRequestIpMax: cfg.loginRequestIpMax,
     loginVerifyMaxAttempts: cfg.loginVerifyMaxAttempts,
     loginWindowSeconds: cfg.loginWindowSeconds,
     devSink,

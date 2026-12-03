@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import type { MapMarker } from '../native/mapApi'
 import type { GeoFix } from './geo'
 import { measureMarkerExtent, nextMapInstance, type MapHandle } from './mapApi'
-import { markerClickPostId, markerHasPost, markerHtml, markerIconBox } from './markerDom'
+import { markerClickPostId, markerHasPost, markerHtml } from './markerDom'
 import { activeTileConfig, CAMPUS_CENTER } from './mapTiles'
 import './realmaps.css'
 
@@ -72,12 +72,11 @@ export function RealMap({
     // 标记：照片卡片 + 图钉 + 地点名
     for (const m of markers) {
       /* 共用构造器：有帖子 ⇒ 卡片；没帖子 ⇒ 只有名称标签（不再画空白卡片） */
-      const box = markerIconBox(m)
       const icon = L.divIcon({
         html: markerHtml(m),
-        className: 'rm__wrap',
-        iconSize: box.size,
-        iconAnchor: box.anchor,
+        className: 'rm__wrap rm__wrap--anchored',
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       })
       const marker = L.marker([m.lat, m.lng], { icon, zIndexOffset: markerHasPost(m) ? 200 : 0 })
       marker.on('click', (e) => {

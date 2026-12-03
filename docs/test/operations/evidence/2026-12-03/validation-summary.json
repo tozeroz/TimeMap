@@ -1,0 +1,37 @@
+{
+  "recordedAt": "2026-12-02T16:47:15.985Z",
+  "method": "Summary of commands actually executed during this task; messages copied from successful tool stdout, not historical PR claims",
+  "checks": [
+    {
+      "command": "npm run build --prefix app",
+      "exitCode": 0,
+      "result": "TypeScript build and Vite production build completed"
+    },
+    {
+      "command": "npm run typecheck --prefix server",
+      "exitCode": 0,
+      "result": "tsc --noEmit completed"
+    },
+    {
+      "command": "node tools/checks/feedback-images-browser.mjs",
+      "exitCode": 0,
+      "result": "PASS feedback images UI: limits/types, previews/removal, upload failures/retry/idempotency, ordered submit, text-only and authenticated admin image preview"
+    },
+    {
+      "command": "node tools/checks/post-title-browser.mjs",
+      "exitCode": 0,
+      "result": "PASS post title UI: optional title, 40-character limit, draft restoration, frozen retries, separate body, campus cover, detail and personal posts, legacy fallback"
+    },
+    {
+      "command": "node tools/checks/map-search-browser.mjs",
+      "exitCode": 0,
+      "result": "PASS map search browser: only current viewport landmarks, no online/off-campus places, no global requery, address matching, categories and selection; 320/390/1024px"
+    }
+  ],
+  "testFixtureCorrections": [
+    "Map discovery mock now returns places and related fields",
+    "Search test closes default content panel before clicking controls"
+  ],
+  "productionWrites": false,
+  "originalUserAttachmentsCommitted": false
+}
