@@ -2,9 +2,7 @@
 
 ## 上线运营
 
-- [TimeMap 上线运营与 BUG 修复报告](operations/TimeMap上线运营与BUG修复报告.md)
-- [运营 BUG 测试用例与执行记录](operations/测试用例与执行记录.md)
-- [BUG 复现与 DEBUG 记录](operations/BUG复现与DEBUG记录.md)
+- [TimeMap 运营、测试与 BUG 修复汇总报告](operations/TimeMap上线运营与BUG修复报告.md)
 
 ## 功能测试
 
