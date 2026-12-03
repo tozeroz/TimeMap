@@ -194,3 +194,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/deploy-server.ps1 -Key
 | `/srv/campus/operator.env` | 运维维护的后端凭证，例如百度抠图配置 |
 
 完整目录见[项目文档入口](../README.md)。早期复刻 Demo、验收和旧安装包记录仅用于追溯，不代表当前项目仍使用纯 mock 数据，也不代表当前线上版本。
+
+## 验证码请求额度（2026-12-03 修复）
+
+后端分别按手机号、客户端 IP 计数，任一额度耗尽即返回 429 和 `Retry-After`，不会继续写入验证码或调用短信。配置变更随对应后端版本发布后生效，本次反馈修复没有修改正式环境配置。
+
+| 环境变量 | 默认值 | 含义 |
+| --- | ---: | --- |
+| `LOGIN_REQUEST_MAX` | 5 | 同一手机号在窗口内的请求上限，跨 IP 累计 |
+| `LOGIN_REQUEST_IP_MAX` | 30 | 同一 IP 在窗口内的总请求上限，跨手机号累计 |
+| `LOGIN_WINDOW_SECONDS` | 300 | 额度窗口，秒 |
+
+IP 额度应结合校园共享网络调整。当前计数在单个后端进程内，不替代多实例共享额度、网关防护或第三方 CAPTCHA；本轮未引入人机验证服务。真实反馈、复现与调试见[12 月 3 日记录](../test/operations/用户反馈处理与DEBUG-2026-12-03.md)。

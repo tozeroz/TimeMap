@@ -35,7 +35,7 @@ const deployment = json('deployment-protocol.json')
 assert.equal(deployment.oldHttpStatus, 301); assert.equal(deployment.fixedHttpsStatus, 200)
 assert.equal(json('public-operation.json').checks.length, 12)
 
-const docs = ['README.md', 'TimeMap上线运营与BUG修复报告.md', '测试用例与执行记录.md', 'BUG复现与DEBUG记录.md']
+const docs = ['README.md', 'TimeMap上线运营与BUG修复报告.md', '测试用例与执行记录.md', 'BUG复现与DEBUG记录.md', '用户反馈处理与DEBUG-2026-12-03.md']
 let links = 0
 for (const file of docs) {
   const path = resolve(root, 'docs/test/operations', file)
@@ -47,4 +47,29 @@ for (const file of docs) {
     links++
   }
 }
-console.log(`PASS: 18 version executions, 8 historical failures reproduced, fixed outcomes passed; protocol and 12 public checks; aggregate privacy boundary; ${links} local document links`)
+const recent = name => json(`2026-12-03/${name}`)
+const triage = recent('feedback-triage.json')
+assert.equal(triage.total, 9); assert.equal(triage.operationalFeedback, 7); assert.equal(triage.excludedDeploymentChecks, 2)
+for (const row of triage.feedback) {
+  assert.deepEqual(Object.keys(row).sort(), ['code', 'createdAt', 'reportedVersion', 'reportedCategory', 'adminStatus', 'summary', 'attachmentCount', 'attachmentSha256'].sort())
+  for (const digest of row.attachmentSha256) assert.match(digest, /^[0-9a-f]{64}$/)
+}
+const recentProduction = recent('production-summary.json')
+assert.deepEqual(Object.keys(recentProduction).sort(), Object.keys(production).sort())
+assert.equal(recentProduction.counts.feedback_count, triage.operationalFeedback)
+assert.equal(recentProduction.counts.all_accounts, recentProduction.counts.registered_student_accounts + recentProduction.counts.admin_accounts)
+const browserBefore = recent('feedback-browser-before.json').results
+const browserAfter = recent('feedback-browser-after.json').results
+assert.equal(browserBefore.length, 4); assert(browserBefore.every(r => !r.passed))
+assert.equal(browserAfter.length, 6); assert(browserAfter.every(r => r.passed))
+for (const row of browserAfter.filter(r => r.measurements)) {
+  assert(row.measurements.every(m => Math.abs(m.dx) < 2 && Math.abs(m.dy) < 2))
+  assert.equal(row.postClickPreserved, true)
+}
+const authBefore = recent('login-abuse-before.json'), authAfter = recent('login-abuse-after.json')
+assert.equal(authBefore.sourceReplay, true)
+assert.equal(authBefore.exitCode, 0); assert.equal(authAfter.exitCode, 0)
+assert.equal(authBefore.results.length, 3); assert.equal(authAfter.results.length, 3)
+assert(authAfter.results.every(r => r.passed))
+assert.equal(recent('public-operation.json').checks.length, 12)
+console.log(`PASS: historical 18 executions; latest feedback 16 scenario executions and 7 operational feedback summaries; old/new public checks; aggregate privacy boundary; ${links} local document links`)

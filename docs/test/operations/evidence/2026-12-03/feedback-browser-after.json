@@ -1,0 +1,173 @@
+{
+  "capturedAt": "2026-12-02T16:46:37.845Z",
+  "sourceCommit": "9c29acaf9feb05aee1e3061b1cb655b9a23bb3fd",
+  "workingTree": "M app/src/components/PostReader.tsx\n M app/src/components/postreader.css\n M app/src/native/AmapMap.tsx\n M app/src/native/RealMap.tsx\n M app/src/native/realmaps.css\n M app/src/screens/FeedbackScreen.tsx\n M app/src/screens/feedback.css\n M \"docs/test/operations/BUG\\345\\244\\215\\347\\216\\260\\344\\270\\216DEBUG\\350\\256\\260\\345\\275\\225.md\"\n M docs/test/operations/README.md\n M \"docs/test/operations/TimeMap\\344\\270\\212\\347\\272\\277\\350\\277\\220\\350\\220\\245\\344\\270\\216BUG\\344\\277\\256\\345\\244\\215\\346\\212\\245\\345\\221\\212.md\"\n M \"docs/test/operations/\\346\\265\\213\\350\\257\\225\\347\\224\\250\\344\\276\\213\\344\\270\\216\\346\\211\\247\\350\\241\\214\\350\\256\\260\\345\\275\\225.md\"\n M server/src/config.ts\n M server/src/index.ts\n M tools/checks/map-search-browser.mjs\n M tools/operations/check-evidence.mjs\n M tools/operations/repro-support.mjs\n M tools/operations/verify-public-operation.mjs\n?? docs/test/operations/evidence/2026-12-03/\n?? \"docs/test/operations/\\347\\224\\250\\346\\210\\267\\345\\217\\215\\351\\246\\210\\345\\244\\204\\347\\220\\206\\344\\270\\216DEBUG-2026-12-03.md\"\n?? server/tests/login-abuse.test.ts\n?? tools/checks/fixtures/\n?? tools/operations/test-login-abuse.mjs\n?? tools/operations/test-user-feedback-browser.mjs",
+  "sourceReplay": null,
+  "mode": "after",
+  "results": [
+    {
+      "test": "FB-007-COMMENT-GROW",
+      "single": 24,
+      "multiline": {
+        "height": 96,
+        "scroll": 96
+      },
+      "passed": true
+    },
+    {
+      "test": "FB-007-COMMENT-RESET-LIMIT",
+      "height": 96,
+      "scroll": 360,
+      "overflow": "auto",
+      "passed": true
+    },
+    {
+      "test": "FB-008-FINISH-ENTRY",
+      "passed": true
+    },
+    {
+      "test": "FB-008-BLUR-PRESERVE-NO-SUBMIT",
+      "passed": true
+    },
+    {
+      "test": "FB-006-ANCHOR-amap",
+      "measurements": [
+        {
+          "marker": "fixture-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": -0.82,
+          "dy": -1.36
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": -0.9,
+          "dy": -0.73
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": -1.4,
+          "dy": -0.92
+        },
+        {
+          "marker": "fixture-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0.29,
+          "dy": -0.27
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0.35,
+          "dy": -0.27
+        },
+        {
+          "marker": "fixture-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": -0.4,
+          "dy": -0.35
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": -0.4,
+          "dy": 0.3
+        }
+      ],
+      "passed": true,
+      "postClickPreserved": true
+    },
+    {
+      "test": "FB-006-ANCHOR-raster",
+      "measurements": [
+        {
+          "marker": "fixture-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 12,
+          "collapsed": true,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-bare-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "marker": "fixture-photo-place",
+          "zoom": 16,
+          "collapsed": false,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "passed": true,
+      "postClickPreserved": true
+    }
+  ]
+}

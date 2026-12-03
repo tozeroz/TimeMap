@@ -31,6 +31,7 @@ try {
       const url=new URL(route.request().url()),path=url.pathname
       let data={items:[]}
       if(path==='/api/places'){calls++;data={items:places.filter(p=>!url.searchParams.get('category')||url.searchParams.get('category').split(',').includes(p.category))}}
+      else if(path==='/api/map/discover')data={asOf:'2026-12-03T00:00:00Z',items:[],places:[],total:0,placesTruncated:false,nextCursor:null}
       else if(path==='/api/schools')data={items:[{id:'bbbbbbbb-bbbb-4bbb-8bbb-000000000001',name:'北京交通大学'}]}
       else if(path.startsWith('/api/places/')){const p=places.find(p=>path.endsWith(p.id));data={...p,history:null,description:'校园地标介绍',photos:[],activities:[],posts:[]}}
       await route.fulfill({json:data})
@@ -38,6 +39,7 @@ try {
     await page.goto(`${origin}/#/map?raster=1`)
     await page.getByRole('button',{name:'暂时不要',exact:true}).click()
     await page.locator('[data-marker-phase="ready"]').waitFor()
+    await page.getByRole('button',{name:'关闭内容面板',exact:true}).click()
     await page.getByRole('button',{name:'搜索地标',exact:true}).click()
     await page.locator('[data-map-search-state="ready"]').waitFor()
     assert.equal(await page.locator('[data-map-search-result]').count(),2)

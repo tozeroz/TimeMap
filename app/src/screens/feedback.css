@@ -115,10 +115,22 @@
 
 .fb__meta {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   font-size: 12px;
   color: var(--c-text-2);
 }
+
+.fb__finish {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--c-primary, #a53a15);
+  font: inherit;
+  cursor: pointer;
+}
+.fb__finish:focus-visible { outline: 2px solid var(--c-primary, #a53a15); outline-offset: 2px; }
 
 .fb__meta .is-over {
   color: #c0392b;

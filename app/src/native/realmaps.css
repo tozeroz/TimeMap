@@ -28,6 +28,17 @@
   border: none;
 }
 
+/* The geographic anchor has no dimensions. Card wrapping, image loading and decluttering
+   can change the content height without moving the pin away from the coordinate. */
+.rm__anchor { position: relative; width: 0; height: 0; }
+.rm__anchor > .rm,
+.rm__wrap--anchored > .rm {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
 /*
  * 腾讯 GL SDK 的 DOMOverlay：SDK 把元素的左上角定位到锚点坐标，
  * 所以这里按「图钉尖端 / 蓝点中心」做偏移对齐（Leaflet 版用 iconAnchor 干同一件事）。
@@ -175,7 +186,7 @@
 /* ---------------------------------------------------------------------------
  * 没有帖子的地点：只有名称标签 + 图钉，**不画白卡片**。
  * 原因见 markerDom.ts：37 个地点里只有 1 个有帖子，空卡片会渲染成白色空框。
- * 高度与 markerDom.ts 的 BARE_MARKER_BOX.height 必须一致（Leaflet 的 iconAnchor 依赖它）。
+ * 高度只控制外观；地理定位由固定锚点决定，不再依赖内容盒高度。
  * --------------------------------------------------------------------------- */
 .rm--bare {
   height: 46px;

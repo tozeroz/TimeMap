@@ -113,11 +113,10 @@ export function buildMarkerElement(m: MapMarker): HTMLDivElement {
 }
 
 /**
- * Leaflet 用：`divIcon` 的尺寸与锚点。
+ * 旧版固定尺寸标记盒，保留供历史工具参考。
  *
- * ⚠️ Leaflet 是**固定盒 + iconAnchor**（腾讯/高德是 bottom-center 或 translate(-50%,-100%)，
- *    会自动适应内容高度）。名称标签比卡片矮很多，必须给它自己的盒子和锚点，
- *    否则图钉尖端会偏离真实坐标几十像素。
+ * 当前 Leaflet / 高德已经改用零尺寸地理锚点和 CSS 底部对齐，不能用此固定盒
+ * 给动态卡片或避让后标记定位，否则文字换行、图片加载和折叠都会造成漂移。
  *
  * 高度取值与 realmaps.css 里的 `.rm--bare` 固定高度保持一致。
  */
