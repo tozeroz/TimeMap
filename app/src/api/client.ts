@@ -40,6 +40,10 @@ export interface TrainingProjectFields {
   memberCount: number | null
   projectUrl: string | null
   experienceUrl: string | null
+  experienceType?: 'web' | 'mini_program'
+  miniProgramName?: string | null
+  miniProgramCode?: string | null
+  miniProgramImageId?: string | null
   coverImageId: string | null
   position: number
   published: boolean

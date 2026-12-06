@@ -3,7 +3,7 @@ import { adminListProjects, adminSaveProject, failText, mediaUrl, uploadMedia, t
 import { AdminDialog } from '../components/AdminPrimitives'
 import { ProjectCover } from './TrainingProjectsScreen'
 
-const blank: TrainingProjectFields = { name: '', summary: '', groupName: null, memberCount: null, projectUrl: null, experienceUrl: null, coverImageId: null, position: 0, published: false, description: null, category: null, features: [], experienceNotes: null, showcaseImageIds: [] }
+const blank: TrainingProjectFields = { name: '', summary: '', groupName: null, memberCount: null, projectUrl: null, experienceUrl: null, experienceType: 'web', miniProgramName: null, miniProgramCode: null, miniProgramImageId: null, coverImageId: null, position: 0, published: false, description: null, category: null, features: [], experienceNotes: null, showcaseImageIds: [] }
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 function imageFileError(file: File) {
   if (!file.size) return '图片文件为空，请重新选择图片'
@@ -34,22 +34,26 @@ export function AdminProjectsPanel() {
   }, [load, invalidate])
   function edit(item?: TrainingProject) {
     setEditingId(item?.id ?? null); setFormError('')
-    setForm(item ? { name: item.name, summary: item.summary, groupName: item.groupName, memberCount: item.memberCount, projectUrl: item.projectUrl, experienceUrl: item.experienceUrl, coverImageId: item.coverImageId, position: item.position, published: item.published, description: item.description ?? null, category: item.category ?? null, features: item.features ?? [], experienceNotes: item.experienceNotes ?? null, showcaseImageIds: item.showcaseImageIds ?? [] } : { ...blank })
+    setForm(item ? { name: item.name, summary: item.summary, groupName: item.groupName, memberCount: item.memberCount, projectUrl: item.projectUrl, experienceUrl: item.experienceUrl, experienceType: item.experienceType ?? 'web', miniProgramName: item.miniProgramName ?? null, miniProgramCode: item.miniProgramCode ?? null, miniProgramImageId: item.miniProgramImageId ?? null, coverImageId: item.coverImageId, position: item.position, published: item.published, description: item.description ?? null, category: item.category ?? null, features: item.features ?? [], experienceNotes: item.experienceNotes ?? null, showcaseImageIds: item.showcaseImageIds ?? [] } : { ...blank })
   }
-  async function upload(file?: File) {
+  async function upload(file?: File, target: 'coverImageId' | 'miniProgramImageId' = 'coverImageId') {
     if (!file || locked.current) return
+    const label = target === 'miniProgramImageId' ? '小程序码' : '封面'
     const error = imageFileError(file)
-    if (error) { setFormError(`封面上传失败：${error}`); return }
+    if (error) { setFormError(`${label}上传失败：${error}`); return }
     locked.current = true; setUploading(true); setFormError('')
     try {
       const r = await uploadMedia(file, 'activity')
       if (!alive.current) return
-      if (!r.ok) setFormError(`封面上传失败：${failText(r)}`)
-      else setForm(previous => previous ? { ...previous, coverImageId: r.value.id } : previous)
+      if (!r.ok) setFormError(`${label}上传失败：${failText(r)}`)
+      else setForm(previous => previous ? { ...previous, [target]: r.value.id } : previous)
     } finally { locked.current = false; if (alive.current) setUploading(false) }
   }
   async function save() {
     if (!form || locked.current) return
+    if (form.experienceType === 'mini_program' && (!form.miniProgramName?.trim() || (!form.miniProgramCode?.trim() && !form.miniProgramImageId))) {
+      setFormError('请填写小程序名称，并提供小程序码或分享口令'); return
+    }
     locked.current = true; setBusy(true); setFormError('')
     try {
       const r = await adminSaveProject(editingId, { ...form, features: (form.features ?? []).map(value => value.trim()).filter(Boolean) })
@@ -103,7 +107,14 @@ export function AdminProjectsPanel() {
           <label className="adm__label">小组名称<input className="adm__input" maxLength={60} placeholder="可后续补充" value={form.groupName ?? ''} onChange={e => setForm({ ...form, groupName: e.target.value || null })} /></label>
           <label className="adm__label">小组人数<input className="adm__input" type="number" min={1} max={100} step={1} placeholder="未知时留空" value={form.memberCount ?? ''} onChange={e => setForm({ ...form, memberCount: e.target.value === '' ? null : e.target.valueAsNumber })} /></label>
           <label className="adm__label">项目链接<input className="adm__input" type="url" maxLength={2048} placeholder="GitHub 或项目介绍网址" value={form.projectUrl ?? ''} onChange={e => setForm({ ...form, projectUrl: e.target.value || null })} /></label>
-          <label className="adm__label">体验网址<input className="adm__input" type="url" maxLength={2048} placeholder="可选，仅填写能直接体验的网址" value={form.experienceUrl ?? ''} onChange={e => setForm({ ...form, experienceUrl: e.target.value || null })} /></label>
+          <label className="adm__label">体验方式<select className="adm__input" value={form.experienceType ?? 'web'} onChange={e => setForm({ ...form, experienceType: e.target.value as 'web' | 'mini_program' })}><option value="web">网页</option><option value="mini_program">微信小程序</option></select></label>
+          {form.experienceType === 'mini_program' ? <>
+            <label className="adm__label">小程序名称<input className="adm__input" required maxLength={80} value={form.miniProgramName ?? ''} onChange={e => setForm({ ...form, miniProgramName: e.target.value || null })} placeholder="填写微信中的小程序名称" /></label>
+            <label className="adm__label">分享口令<textarea className="adm__input" rows={2} maxLength={2048} value={form.miniProgramCode ?? ''} onChange={e => setForm({ ...form, miniProgramCode: e.target.value || null })} placeholder="#小程序://名称/分享口令" /></label>
+            <label className="adm__label">小程序码<input className="adm__input" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { void upload(e.target.files?.[0], 'miniProgramImageId'); e.target.value = '' }} /></label>
+            <p className="adm__modalDesc">小程序码和分享口令至少提供一项。图片支持 JPG、PNG、WebP，单张不超过 5 MB。</p>
+            {form.miniProgramImageId && <><img className="admin-projects__preview" src={mediaUrl(form.miniProgramImageId)} alt="小程序码预览" /><button type="button" className="adm__btn" onClick={() => setForm({ ...form, miniProgramImageId: null })}>移除小程序码</button></>}
+          </> : <label className="adm__label">体验网址<input className="adm__input" type="url" maxLength={2048} placeholder="可选，仅填写能直接体验的网址" value={form.experienceUrl ?? ''} onChange={e => setForm({ ...form, experienceUrl: e.target.value || null })} /></label>}
           <label className="adm__label">列表封面<input className="adm__input" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { void upload(e.target.files?.[0]); e.target.value = '' }} /></label>
           <p className="adm__modalDesc">支持 JPG、PNG、WebP，单张不超过 5 MB。列表封面用于方形 Logo，完整显示；与下方详情展示图分别保存。</p>
           {form.coverImageId && <img className="admin-projects__preview" src={mediaUrl(form.coverImageId)} alt="项目封面预览" />}
@@ -114,7 +125,7 @@ export function AdminProjectsPanel() {
           <label className="adm__label">展示顺序（数字越小越靠前）<input className="adm__input" type="number" required min={0} max={10000} step={1} value={form.position} onChange={e => setForm({ ...form, position: e.target.valueAsNumber })} /></label>
           <label className="adm__label">展示状态<select aria-label="展示状态" className="adm__input" value={form.published ? 'published' : 'draft'} onChange={e => setForm({ ...form, published: e.target.value === 'published' })}><option value="draft">未上架</option><option value="published">已上架</option></select></label>
         </fieldset>
-        {uploading && <p role="status">封面上传中…</p>}
+        {uploading && <p role="status">图片上传中…</p>}
         {formError && <p className="adm__err" role="alert">{formError}</p>}
         <div className="adm__modalActions"><button type="button" className="adm__btn" disabled={busy || uploading} onClick={() => setForm(null)}>取消</button><button type="submit" className="adm__btn adm__btn--primary" disabled={busy || uploading}>{busy ? '保存中…' : '保存项目'}</button></div>
       </form>

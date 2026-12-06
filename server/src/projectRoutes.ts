@@ -9,6 +9,7 @@ export interface ProjectFields {
   name: string; summary: string; groupName: string | null; memberCount: number | null
   projectUrl: string | null; experienceUrl: string | null; coverImageId: string | null; position: number; published: boolean
   description?: string | null; category?: string | null; features?: string[]; experienceNotes?: string | null; showcaseImageIds?: string[]
+  experienceType?: 'web' | 'mini_program'; miniProgramName?: string | null; miniProgramCode?: string | null; miniProgramImageId?: string | null
 }
 export interface Project extends ProjectFields { id: string; likeCount: number; likedByMe: boolean }
 
@@ -22,7 +23,7 @@ export function parseProject(payload: unknown): { fields?: ProjectFields; errors
   const errors: string[] = []
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { errors: ['请填写项目信息'] }
   const p = payload as Record<string, unknown>
-  const allowed = ['name', 'summary', 'groupName', 'memberCount', 'projectUrl', 'experienceUrl', 'coverImageId', 'position', 'published', 'description', 'category', 'features', 'experienceNotes', 'showcaseImageIds']
+  const allowed = ['name', 'summary', 'groupName', 'memberCount', 'projectUrl', 'experienceUrl', 'coverImageId', 'position', 'published', 'description', 'category', 'features', 'experienceNotes', 'showcaseImageIds', 'experienceType', 'miniProgramName', 'miniProgramCode', 'miniProgramImageId']
   if (Object.keys(p).some(k => !allowed.includes(k))) errors.push('包含不支持的项目字段')
   const text = (key: string, label: string, max: number) => {
     const value = typeof p[key] === 'string' ? p[key].trim() : ''
@@ -53,6 +54,17 @@ export function parseProject(payload: unknown): { fields?: ProjectFields; errors
   const coverImageId = typeof p.coverImageId === 'string' && UUID.test(p.coverImageId) ? p.coverImageId : null
   if (p.coverImageId !== undefined && p.coverImageId !== null && p.coverImageId !== '' && !coverImageId) errors.push('封面 ID 格式不正确')
   const extra: Pick<ProjectFields, 'description' | 'category' | 'features' | 'experienceNotes' | 'showcaseImageIds'> = {}
+  const mini: Pick<ProjectFields, 'experienceType' | 'miniProgramName' | 'miniProgramCode' | 'miniProgramImageId'> = {}
+  if ('experienceType' in p) {
+    if (p.experienceType !== 'web' && p.experienceType !== 'mini_program') errors.push('请选择有效的体验方式')
+    else mini.experienceType = p.experienceType
+  }
+  if ('miniProgramName' in p) mini.miniProgramName = optionalText('miniProgramName', '小程序名称', 80)
+  if ('miniProgramCode' in p) mini.miniProgramCode = optionalText('miniProgramCode', '小程序分享口令', 2048)
+  if ('miniProgramImageId' in p) {
+    mini.miniProgramImageId = typeof p.miniProgramImageId === 'string' && UUID.test(p.miniProgramImageId) ? p.miniProgramImageId : null
+    if (p.miniProgramImageId !== null && p.miniProgramImageId !== '' && !mini.miniProgramImageId) errors.push('小程序码图片 ID 格式不正确')
+  }
   if ('description' in p) extra.description = optionalText('description', '项目介绍', 4000)
   if ('category' in p) extra.category = optionalText('category', '分类', 24)
   if ('experienceNotes' in p) extra.experienceNotes = optionalText('experienceNotes', '体验提示', 1000)
@@ -64,11 +76,12 @@ export function parseProject(payload: unknown): { fields?: ProjectFields; errors
     if (!Array.isArray(p.showcaseImageIds) || p.showcaseImageIds.length > 8 || p.showcaseImageIds.some(id => typeof id !== 'string' || !UUID.test(id)) || new Set(p.showcaseImageIds).size !== p.showcaseImageIds.length) errors.push('详情展示图最多 8 张，图片 ID 必须有效且不重复')
     else extra.showcaseImageIds = p.showcaseImageIds as string[]
   }
-  return errors.length ? { errors } : { errors, fields: { name, summary, groupName, projectUrl, experienceUrl, memberCount: memberCount as number | null, position: position as number, published: p.published as boolean, coverImageId, ...extra } }
+  return errors.length ? { errors } : { errors, fields: { name, summary, groupName, projectUrl, experienceUrl, memberCount: memberCount as number | null, position: position as number, published: p.published as boolean, coverImageId, ...extra, ...mini } }
 }
 
 const SELECT = `select p.id, p.name, p.summary, p.group_name as "groupName",
   p.description,p.category,p.features,p.experience_notes as "experienceNotes",
+  p.experience_type as "experienceType", p.mini_program_name as "miniProgramName", p.mini_program_code as "miniProgramCode", p.mini_program_image_id as "miniProgramImageId",
   coalesce((select jsonb_agg(i.media_id order by i.position) from training_project_images i where i.project_id=p.id),'[]'::jsonb) as "showcaseImageIds",
   (select count(*)::int from training_project_reviews r where r.project_id=p.id and r.deleted_at is null) as "reviewCount",
   p.member_count as "memberCount", p.project_url as "projectUrl", p.experience_url as "experienceUrl", p.cover_image_id as "coverImageId",
@@ -133,22 +146,30 @@ export function registerProjectRoutes(ctx: TimemapCtx) {
       try {
         client = await db.pool.connect()
         await client.query('begin')
-        const previous = method === 'PUT' ? (await client.query('select description,category,features,experience_notes from training_projects where id=$1 for update', [id])).rows[0] : undefined
+        const previous = method === 'PUT' ? (await client.query('select description,category,features,experience_notes,experience_type,mini_program_name,mini_program_code,mini_program_image_id from training_projects where id=$1 for update', [id])).rows[0] : undefined
         if (method === 'PUT' && !previous) { await client.query('rollback'); return reply.code(404).send({ error: 'not_found' }) }
         // Lock the media row while attaching it; only public uploaded images can be used.
-        const imageIds = [...new Set([...(p.coverImageId ? [p.coverImageId] : []), ...(p.showcaseImageIds ?? [])])]
+        const miniProgramImageId = p.miniProgramImageId === undefined ? previous?.mini_program_image_id ?? null : p.miniProgramImageId
+        const miniProgramName = p.miniProgramName === undefined ? previous?.mini_program_name ?? null : p.miniProgramName
+        const miniProgramCode = p.miniProgramCode === undefined ? previous?.mini_program_code ?? null : p.miniProgramCode
+        const experienceType = p.experienceType ?? previous?.experience_type ?? 'web'
+        if (experienceType === 'mini_program' && (!miniProgramName || (!miniProgramCode && !miniProgramImageId))) {
+          await client.query('rollback'); return reply.code(400).send({ error: 'invalid_payload', details: ['请填写小程序名称，并提供小程序码或分享口令'] })
+        }
+        const imageIds = [...new Set([...(p.coverImageId ? [p.coverImageId] : []), ...(p.showcaseImageIds ?? []), ...(miniProgramImageId ? [miniProgramImageId] : [])])]
         if (imageIds.length) {
           const media = await client.query("select id from media where id=any($1::uuid[]) and scope='public' and mime like 'image/%' for key share", [imageIds])
-          if (media.rows.length !== imageIds.length) { await client.query('rollback'); return reply.code(400).send({ error: 'invalid_payload', details: ['列表封面和详情展示图须为已上传的公开图片'] }) }
+          if (media.rows.length !== imageIds.length) { await client.query('rollback'); return reply.code(400).send({ error: 'invalid_payload', details: ['列表封面、详情展示图和小程序码须为已上传的公开图片'] }) }
         }
         const args = [id, p.name, p.summary, p.groupName, p.memberCount, p.experienceUrl, p.coverImageId, p.position, p.published, p.projectUrl,
           p.description === undefined ? previous?.description ?? null : p.description,
           p.category === undefined ? previous?.category ?? null : p.category,
           JSON.stringify(p.features === undefined ? previous?.features ?? [] : p.features),
-          p.experienceNotes === undefined ? previous?.experience_notes ?? null : p.experienceNotes]
+          p.experienceNotes === undefined ? previous?.experience_notes ?? null : p.experienceNotes,
+          experienceType, miniProgramName, miniProgramCode, miniProgramImageId]
         const r = method === 'POST'
-          ? await client.query(`insert into training_projects(id,name,summary,group_name,member_count,experience_url,cover_image_id,position,published,project_url,description,category,features,experience_notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14) returning id`, args)
-          : await client.query(`update training_projects set name=$2,summary=$3,group_name=$4,member_count=$5,experience_url=$6,cover_image_id=$7,position=$8,published=$9,project_url=$10,description=$11,category=$12,features=$13::jsonb,experience_notes=$14,updated_at=now() where id=$1 returning id`, args)
+          ? await client.query(`insert into training_projects(id,name,summary,group_name,member_count,experience_url,cover_image_id,position,published,project_url,description,category,features,experience_notes,experience_type,mini_program_name,mini_program_code,mini_program_image_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18) returning id`, args)
+          : await client.query(`update training_projects set name=$2,summary=$3,group_name=$4,member_count=$5,experience_url=$6,cover_image_id=$7,position=$8,published=$9,project_url=$10,description=$11,category=$12,features=$13::jsonb,experience_notes=$14,experience_type=$15,mini_program_name=$16,mini_program_code=$17,mini_program_image_id=$18,updated_at=now() where id=$1 returning id`, args)
         if (!r.rows.length) { await client.query('rollback'); return reply.code(404).send({ error: 'not_found' }) }
         if (p.showcaseImageIds !== undefined) {
           await client.query('delete from training_project_images where project_id=$1', [id])

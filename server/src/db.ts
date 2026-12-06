@@ -14,6 +14,7 @@ import commentAnonymousSql from './migrations/042_comment_anonymous.sql'
 import userFeedbackSql from './migrations/043_user_feedback.sql'
 import feedbackImagesSql from './migrations/050_feedback_images.sql'
 import postTitlesSql from './migrations/051_post_titles.sql'
+import projectMiniProgramSql from './migrations/052_project_mini_program.sql'
 import release142Sql from './migrations/044_release_1_4_2.sql'
 import placeGinkgoPositionSql from './migrations/045_place_ginkgo_position.sql'
 import initSql from './migrations/001_init.sql'
@@ -225,6 +226,7 @@ export const MIGRATIONS: ReadonlyArray<{ version: string; sql: string }> = [
   { version: '051_release_1_4_5', sql: release145Sql },
   { version: '050_feedback_images', sql: feedbackImagesSql },
   { version: '051_post_titles', sql: postTitlesSql },
+  { version: '052_project_mini_program', sql: projectMiniProgramSql },
 ]
 
 /** 每个迁移内容的 SHA-256：用于检测「已应用的迁移文件被改动」（审核记录 08 第 3 点） */

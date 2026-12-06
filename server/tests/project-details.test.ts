@@ -17,7 +17,7 @@ try {
   await pool.query(`create table users(id uuid primary key,display_name text,avatar_media_id uuid);
     create table media(id uuid primary key,scope text,mime text);
     create table audit_log(id uuid primary key,actor_id uuid,action text,target_type text,target_id uuid,reason text);`)
-  for (const migration of ['032_training_projects', '033_training_project_links', '034_class_training_projects', '041_project_details']) await pool.query(readFileSync(new URL(`../src/migrations/${migration}.sql`, import.meta.url), 'utf8'))
+  for (const migration of ['032_training_projects', '033_training_project_links', '034_class_training_projects', '041_project_details', '052_project_mini_program']) await pool.query(readFileSync(new URL(`../src/migrations/${migration}.sql`, import.meta.url), 'utf8'))
   const enrichment = readFileSync(new URL('../src/migrations/042_project_content_enrichment.sql', import.meta.url), 'utf8')
   await pool.query(enrichment)
   const catalog = await pool.query('select * from training_projects order by position')
@@ -48,6 +48,27 @@ try {
   void description; void category; void features; void experienceNotes; void showcaseImageIds
   assert.equal((await send('PUT', `/api/admin/projects/${id}`, 'admin', legacy)).statusCode, 200)
   detail = (await send('GET', path)).json(); assert.equal(detail.description, '项目介绍'); assert.deepEqual(detail.showcaseImageIds, [landscape, portrait])
+  const mini = { ...fields, experienceType: 'mini_program', miniProgramName: '知行迷站', miniProgramCode: '#小程序://知行迷站/qydKZdoWmEUNAUF', miniProgramImageId: portrait }
+  r = await send('PUT', `/api/admin/projects/${id}`, 'admin', mini); assert.equal(r.statusCode, 200, r.body)
+  detail = (await send('GET', path)).json()
+  assert.equal(detail.experienceType, 'mini_program'); assert.equal(detail.miniProgramName, mini.miniProgramName)
+  assert.equal(detail.miniProgramCode, mini.miniProgramCode); assert.equal(detail.miniProgramImageId, portrait)
+  for (const endpoint of ['/api/projects', '/api/admin/projects']) {
+    const item = (await send('GET', endpoint, 'admin')).json().items.find((p: { id: string }) => p.id === id)
+    assert.equal(item.miniProgramCode, mini.miniProgramCode); assert.equal(item.miniProgramImageId, portrait)
+  }
+  // An older client editing other fields must preserve the mini-program entrance.
+  assert.equal((await send('PUT', `/api/admin/projects/${id}`, 'admin', legacy)).statusCode, 200)
+  assert.equal((await send('GET', path)).json().miniProgramCode, mini.miniProgramCode)
+  for (const patch of [{ experienceType: 'unknown' }, { miniProgramName: '' }, { miniProgramCode: null, miniProgramImageId: null }, { miniProgramImageId: privateImage }, { miniProgramImageId: 'invalid' }, { miniProgramCode: '字'.repeat(2049) }]) {
+    assert.equal((await send('PUT', `/api/admin/projects/${id}`, 'admin', { ...mini, ...patch })).statusCode, 400)
+  }
+  assert.equal((await send('GET', path)).json().miniProgramImageId, portrait)
+  // Both image-only and code-only mini programs are valid.
+  for (const patch of [{ miniProgramImageId: null }, { miniProgramCode: null }]) assert.equal((await send('PUT', `/api/admin/projects/${id}`, 'admin', { ...mini, ...patch })).statusCode, 200)
+  r = await send('PUT', `/api/admin/projects/${id}`, 'admin', { ...fields, experienceType: 'web', experienceUrl: 'https://example.com/demo', miniProgramImageId: null, miniProgramCode: null, miniProgramName: null })
+  assert.equal(r.statusCode, 200); detail = (await send('GET', path)).json()
+  assert.equal(detail.experienceType, 'web'); assert.equal(detail.experienceUrl, 'https://example.com/demo'); assert.equal(detail.miniProgramImageId, null)
   assert.equal((await send('POST', path + '/reviews', '', { body: '评价', clientRequestId: randomUUID() })).statusCode, 401)
   for (const body of ['', ' ', '字'.repeat(501)]) assert.equal((await send('POST', path + '/reviews', 'a', { body, clientRequestId: randomUUID() })).statusCode, 400)
   const clientRequestId = randomUUID(), review = { body: '<script>纯文本评价</script>', clientRequestId }
