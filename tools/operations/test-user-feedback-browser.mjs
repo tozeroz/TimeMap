@@ -10,6 +10,7 @@ const { createServer } = await import(pathToFileURL(join(root, 'app/node_modules
 const fixture = '/@fs/' + resolve(root, 'tools/checks/fixtures/user-feedback.tsx').replaceAll('\\', '/')
 const mode = process.env.FEEDBACK_TEST_MODE || 'before'
 const selected = process.env.FEEDBACK_TEST_CASE || 'all'
+const outputSuffix = selected === 'all' ? mode : `${selected}-${mode}`
 const beforeRef = process.env.FEEDBACK_SOURCE_REF || '9c29acaf9feb05aee1e3061b1cb655b9a23bb3fd'
 const replayPaths = new Set(['app/src/native/AmapMap.tsx', 'app/src/native/RealMap.tsx', 'app/src/native/realmaps.css',
   'app/src/components/PostReader.tsx', 'app/src/components/postreader.css', 'app/src/screens/FeedbackScreen.tsx', 'app/src/screens/feedback.css'])
@@ -58,18 +59,38 @@ try {
     const multiline = await input.evaluate(el => ({ height: el.clientHeight, scroll: el.scrollHeight }))
     const row = { test: 'FB-007-COMMENT-GROW', single, multiline, passed: multiline.height > single }
     results.push(row)
-    await page.screenshot({ path: join(out, `comment-${mode}.png`) })
+    await page.screenshot({ path: join(out, `comment-${outputSuffix}.png`) })
     assert.equal(row.passed, mode === 'after', JSON.stringify(row))
     if (mode === 'after') {
+      await input.fill('第一行\n第二行\n第三行')
+      const three = await input.evaluate(el => ({ height: el.clientHeight, scroll: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight) }))
+      assert.equal(three.height, three.line * 3)
+      assert.equal(three.scroll, three.height, 'three complete lines must fit without scrolling')
+      await page.screenshot({ path: join(out, `comment-three-lines-${outputSuffix}.png`) })
+      await input.fill('第一行\n第二行\n第三行\n第四行')
+      assert.equal(await input.evaluate(el => el.clientHeight), three.height)
+      assert(await input.evaluate(el => el.scrollHeight > el.clientHeight))
       await input.fill(Array.from({ length: 15 }, (_, i) => `第${i}行`).join('\n'))
       const bounded = await input.evaluate(el => ({ height: el.clientHeight, scroll: el.scrollHeight, overflow: getComputedStyle(el).overflowY }))
-      assert(bounded.height <= 96 && bounded.scroll > bounded.height && bounded.overflow === 'auto')
+      assert.equal(bounded.height, three.height)
+      assert(bounded.scroll > bounded.height && bounded.overflow === 'auto')
+      const scroll = await input.evaluate(el => {
+        el.scrollTop = 0
+        const top = el.scrollTop
+        el.scrollTop = el.scrollHeight
+        const bottom = el.scrollTop
+        el.scrollTop = 0
+        return { top, bottom, backToTop: el.scrollTop }
+      })
+      assert(scroll.bottom > scroll.top && scroll.backToTop === 0)
+      await input.fill('这是一段没有手动换行的长评论文字'.repeat(20))
+      assert(await input.evaluate(el => el.clientHeight === 72 && el.scrollHeight > el.clientHeight))
       await input.fill('短评')
       assert.equal(await input.evaluate(el => el.clientHeight), single)
       await page.getByRole('button', { name: '发送', exact: true }).click()
       await page.waitForFunction(() => document.querySelector('.reader__draft textarea')?.value === '')
       assert.equal(await input.evaluate(el => el.clientHeight), single)
-      results.push({ test: 'FB-007-COMMENT-RESET-LIMIT', ...bounded, passed: true })
+      results.push({ test: 'FB-007-COMMENT-RESET-LIMIT', ...bounded, three, scrollPosition: scroll, wrappedTextScrolls: true, passed: true })
     }
   }
   if (selected === 'all' || selected === 'feedback') {
@@ -127,7 +148,7 @@ try {
     }
   }
 } finally {
-  writeFileSync(join(out, `feedback-browser-${mode}.json`), JSON.stringify({ capturedAt: new Date().toISOString(), sourceCommit: git('rev-parse', 'HEAD'),
+  writeFileSync(join(out, `feedback-browser-${outputSuffix}.json`), JSON.stringify({ capturedAt: new Date().toISOString(), sourceCommit: git('rev-parse', 'HEAD'),
     workingTree: git('status', '--short'), sourceReplay: mode === 'before' ? { ref: beforeRef, paths: [...replayPaths] } : null, mode, results }, null, 2) + '\n')
   console.log(JSON.stringify(results))
   await browser?.close(); await server.close()

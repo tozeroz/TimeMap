@@ -22,6 +22,8 @@ try {
   const linksMigration = readFileSync(new URL('../src/migrations/033_training_project_links.sql', import.meta.url), 'utf8')
   await pool.query(linksMigration); await pool.query(linksMigration)
   await pool.query(readFileSync(new URL('../src/migrations/041_project_details.sql', import.meta.url), 'utf8'))
+  const miniMigration = readFileSync(new URL('../src/migrations/052_project_mini_program.sql', import.meta.url), 'utf8')
+  await pool.query(miniMigration); await pool.query(miniMigration)
   const [admin, a, b, cover, privateCover, audio] = Array.from({ length: 6 }, () => randomUUID())
   await pool.query('insert into users(id) values($1),($2),($3)', [admin, a, b])
   await pool.query("insert into media values($1,'public','image/png'),($2,'private','image/png'),($3,'public','audio/webm')", [cover, privateCover, audio])

@@ -92,7 +92,7 @@ export function PostReader(p: Props) {
     if (!area || sheet !== 'comments') return
     const resize = () => {
       area.style.height = 'auto'
-      const max = Number.parseFloat(getComputedStyle(area).maxHeight) || 96
+      const max = Number.parseFloat(getComputedStyle(area).maxHeight) || 72
       area.style.height = `${Math.min(area.scrollHeight, max)}px`
       area.style.overflowY = area.scrollHeight > max ? 'auto' : 'hidden'
     }

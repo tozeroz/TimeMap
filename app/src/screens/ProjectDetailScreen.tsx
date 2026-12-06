@@ -1,3 +1,4 @@
+import { ProjectExperience } from '../components/ProjectExperience'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createProjectReview, deleteProjectReview, failText, getTrainingProject, listProjectReviews, mediaUrl, setProjectLike, type ProjectReview, type TrainingProject } from '../api/client'
 import { getSession, isLoggedIn } from '../api/session'
@@ -119,7 +120,7 @@ export function ProjectDetailScreen({ id }: { id: string }) {
     setCopyLink(true)
   }
   return <Screen className="project-detail" header={<header className="project-detail__top"><button aria-label="返回实训项目" onClick={back}><IconBack size={26} /></button><h1>项目详情</h1><button aria-label="分享项目" disabled={!project || phase !== 'ready'} onClick={() => void share()}><IconShare size={25} /></button></header>}
-    footer={phase === 'ready' && project ? <div className="project-detail__actions"><button className={project.likedByMe ? 'is-liked' : ''} disabled={liking} aria-busy={liking} aria-pressed={project.likedByMe} aria-label={`${project.likedByMe ? '取消点赞' : '点赞'}，${project.likeCount} 赞`} onClick={() => void like()}><IconHeart size={25} filled={project.likedByMe} /><span>点赞 {project.likeCount}</span></button><button onClick={writeReview}><IconEdit size={23} /><span>写评价</span></button>{validUrl(project.experienceUrl) && <a href={project.experienceUrl} target="_blank" rel="noopener noreferrer">立即体验 <span aria-hidden="true">↗</span></a>}</div> : undefined}>
+    footer={phase === 'ready' && project ? <div className="project-detail__actions"><button className={project.likedByMe ? 'is-liked' : ''} disabled={liking} aria-busy={liking} aria-pressed={project.likedByMe} aria-label={`${project.likedByMe ? '取消点赞' : '点赞'}，${project.likeCount} 赞`} onClick={() => void like()}><IconHeart size={25} filled={project.likedByMe} /><span>点赞 {project.likeCount}</span></button><button onClick={writeReview}><IconEdit size={23} /><span>写评价</span></button><ProjectExperience key={project.id} project={project} className="project-detail__experience" /></div> : undefined}>
     {phase === 'loading' && <div className="project-detail__state" role="status">正在读取项目详情…</div>}
     {phase === 'error' && <div className="project-detail__state" role="alert"><h2>项目加载失败</h2><p>{error}</p><button onClick={() => void load()}>重试</button></div>}
     {phase === 'missing' && <div className="project-detail__state"><h2>项目已下架或不存在</h2><button onClick={back}>返回实训项目</button></div>}

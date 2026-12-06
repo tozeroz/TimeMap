@@ -1,0 +1,108 @@
+{
+  "capturedAt": "2026-12-03T16:51:48.788Z",
+  "node": "v22.20.0",
+  "platform": "win32",
+  "source": "read-only production HTTPS requests and browser inspection",
+  "base": "https://8.148.156.146",
+  "checks": [
+    {
+      "path": "/",
+      "status": 200,
+      "responseMs": 603
+    },
+    {
+      "path": "/build-id.txt",
+      "status": 200,
+      "responseMs": 48
+    },
+    {
+      "path": "/api/health",
+      "status": 200,
+      "responseMs": 2152
+    },
+    {
+      "path": "/api/ready",
+      "status": 200,
+      "responseMs": 1311
+    },
+    {
+      "path": "/api/app/release",
+      "status": 200,
+      "responseMs": 883
+    },
+    {
+      "path": "/api/map/places",
+      "status": 200,
+      "responseMs": 2099,
+      "itemCount": 32
+    },
+    {
+      "path": "/api/posts",
+      "status": 200,
+      "responseMs": 651,
+      "itemCount": 50
+    },
+    {
+      "path": "/api/activities",
+      "status": 200,
+      "responseMs": 154,
+      "itemCount": 1
+    },
+    {
+      "path": "/api/projects",
+      "status": 200,
+      "responseMs": 214,
+      "itemCount": 9
+    },
+    {
+      "path": "/api/admin/user-stats",
+      "status": 401,
+      "responseMs": 183
+    },
+    {
+      "path": "/assets/index-DdEUYjqQ.js",
+      "status": 200,
+      "responseMs": 338
+    },
+    {
+      "path": "/assets/index-BUXsvO2_.css",
+      "status": 200,
+      "responseMs": 146
+    }
+  ],
+  "httpRedirect": {
+    "status": 301,
+    "location": "https://8.148.156.146/"
+  },
+  "buildId": "20261204-005101-26b5f40",
+  "health": {
+    "status": "ok",
+    "service": "campus-api",
+    "stage": "M3",
+    "uptime_s": 102,
+    "schema_state": "ready"
+  },
+  "ready": {
+    "status": "ready",
+    "db": "up",
+    "migrations": {
+      "applied": 58,
+      "expected": 58
+    },
+    "schema_state": "ready",
+    "detail": null
+  },
+  "apkRelease": {
+    "configured": true,
+    "latestVersion": "1.4.5",
+    "apkUrl": "http://8.148.156.146/download/campus-demo-1.4.5.apk",
+    "notes": "演示版本 1.4.5（本仓库自行构建并托管）。相对 1.4.4：新增内容合规审核（违规内容拦截、新用户先审后发、机审文本与图片、被举报自动复核、管理端审核队列）；待审状态与发布成功页面按用户走查意见重做。",
+    "updatedAt": "2026-11-27T16:34:26.633Z"
+  },
+  "browser": {
+    "viewport": "390x844",
+    "mounted": true,
+    "pageErrors": [],
+    "screenshot": "public-map-390.png"
+  }
+}

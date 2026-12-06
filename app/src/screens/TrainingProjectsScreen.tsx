@@ -1,3 +1,4 @@
+import { ProjectExperience } from '../components/ProjectExperience'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { failText, listTrainingProjects, mediaUrl, setProjectLike, type TrainingProject } from '../api/client'
 import { isLoggedIn } from '../api/session'
@@ -119,7 +120,7 @@ export function TrainingProjectsScreen() {
             <p className="projects__summary">{project.summary}</p><p className="projects__group"><IconUsers size={18} /><span>{project.groupName || '团队信息待补充'}{project.memberCount != null && ` · ${project.memberCount}人`}</span></p>
             <div className="projects__links">
               {project.projectUrl && /^https?:\/\//i.test(project.projectUrl) && <a className="projects__source" href={project.projectUrl} target="_blank" rel="noopener noreferrer">项目链接 <span aria-hidden="true">↗</span></a>}
-              {project.experienceUrl && /^https?:\/\//i.test(project.experienceUrl) && <a className="projects__experience" href={project.experienceUrl} target="_blank" rel="noopener noreferrer">体验项目 <span aria-hidden="true">↗</span></a>}
+              <ProjectExperience key={project.id} project={project} className="projects__experience" webLabel="体验项目" />
             </div>
           </div>
           <button className={`projects__like ${project.likedByMe ? 'is-liked' : ''}`} aria-label={`${project.likedByMe ? '取消点赞' : '点赞'} ${project.name}，${project.likeCount} 赞`} aria-pressed={project.likedByMe} aria-busy={pending.has(project.id)} disabled={pending.has(project.id)} onClick={() => void like(project)}><span><IconHeart size={24} filled={project.likedByMe} /><span>{project.likeCount}</span></span>{project.likedByMe && <small>已点赞</small>}</button>
