@@ -36,7 +36,6 @@ import { registerProjectRoutes } from './projectRoutes.ts'
 import { publicAuthor } from './anonymous.ts'
 import { publicCommentIdentity, type CommentIdentitySource } from './commentIdentity.ts'
 import {
-  fallbackOrder,
   hotPoolDays,
   hotPoolLimit,
   priorCtrFromTotals,
@@ -892,7 +891,7 @@ export function buildServer(deps: ServerDeps) {
    * 平台先验 p₀ 取「近 7 天全站点开/曝光」；数据太少（总曝光 < 200）时退回兜底值，
    * 避免用个位数样本定先验。
    */
-  async function hotOrderRows<T extends Parameters<typeof hotCandidateOf>[0]>(rows: T[], pageSize: number): Promise<T[]> {
+  async function hotOrderRows<T extends Parameters<typeof hotCandidateOf>[0]>(rows: T[], pageSize: number, entirePool = false): Promise<T[]> {
     if (!rows.length) return rows
     const totals = await db.pool.query<{ impressions: string | null; opens: string | null }>(
       `select coalesce(sum(impressions), 0)::text as impressions,
@@ -915,15 +914,23 @@ export function buildServer(deps: ServerDeps) {
     const cutoff = Date.now() - hotPoolDays() * 24 * 3600 * 1000
     const recent = all.filter((c) => c.createdAt.getTime() >= cutoff)
     const candidates = recent.length > 0 ? recent : all
-    // 完全冷启动（全站还没有曝光）：退回「互动 + 新鲜度」，让页面不至于变成随机顺序
-    const result = candidates.every((c) => c.impressions === 0)
-      ? { ordered: fallbackOrder(candidates), stats: null as unknown }
-      : (({ ordered, stats }) => ({ ordered, stats }))(rankHotPool(candidates, { ...opts, pageSize }))
-    const ranked = result.ordered
+    // 按页生成完整候选快照，后续页沿用顺序，既保留新帖名额又避免重新采样造成重复。
+    const ranked: HotCandidate[] = []
+    const stats = []
+    let remaining = candidates
+    const now = Date.now()
+    do {
+      const result = rankHotPool(remaining, { ...opts, pageSize, now })
+      stats.push(result.stats)
+      if (!result.ordered.length) break
+      ranked.push(...result.ordered)
+      const used = new Set(result.ordered.map(c => c.id))
+      remaining = remaining.filter(c => !used.has(c.id))
+    } while (entirePool && remaining.length)
     if (process.env.HOT_DEBUG === '1') {
       console.log(
         '[hot]',
-        JSON.stringify(result.stats),
+        JSON.stringify(stats),
         'top10=',
         ranked.slice(0, 10).map((c) => `${c.id.slice(0, 8)}|${(c.authorId ?? '').slice(0, 8)}`).join(','),
       )
@@ -935,7 +942,7 @@ export function buildServer(deps: ServerDeps) {
     */
     const byId = new Map(rows.map((row) => [row.id as string, row]))
     return ranked
-      .slice(0, pageSize)
+      .slice(0, entirePool ? ranked.length : pageSize)
       .map((c) => byId.get(c.id))
       .filter((row): row is T => Boolean(row))
   }
@@ -973,20 +980,9 @@ export function buildServer(deps: ServerDeps) {
     /*
       ---- CAMP-002 / PLACE-002：排序（`sort`）与地标过滤（`placeId` / `placeIds`）----
 
-      ## 为什么排序必须在服务端
-        "热门"是**全量**排序口径（点赞/评论/收藏加权 + 时间衰减），客户端只能对
-        已经取回的那一页重排 —— 那不是"热门"，是"这一页里最热的"。
-        `LIST_LIMIT` 一旦小于总帖数，客户端排序就会把榜外的热帖永久藏起来。
-
-      ## 口径与地点面板（`/api/places/:id`）必须**逐项一致**
-        点赞×2 + 有效评论×3 + 收藏×1 − max(0, 距发布小时数 − 24)。
-        两处如果口径不同，同一个帖子在"校园流热门"和"地点面板热门"里的顺序会互相矛盾
-        —— 用户看不出为什么，只会觉得排序坏了。
-
-      ## 为什么 hot 不套"近 7 天"窗口
-        地点面板的 hot 有 7 天窗口（`out-of-hot-window` 空态），是因为它只显示"少量"帖子。
-        校园流是主列表，套 7 天窗口会在冷清时段变成"空页面"——比排序不完美更糟。
-        所以这里 hot = 全部已发布帖子按分数排序，时间衰减已经承担了"让旧帖下沉"的职责。
+      热门由服务端选候选池并组装：48 小时新帖保底穿插 + 原有点击表现/探索配额。
+      地点面板与校园流共用 hotOrderRows，默认优先近 21 天；校园流没有近期内容时可回退旧帖。
+      分页冻结当前候选池的排序快照，翻完后按时间边界进入下一池，避免重采样重复或跳帖。
 
       ## placeIds 的语义（CAMP-003）
         多选 = "属于任意一个所选地标"（需求 §6.3 的建议口径），因此是 `= any($n::uuid[])`。
@@ -1032,20 +1028,37 @@ export function buildServer(deps: ServerDeps) {
     */
     const orderBy = 'q.created_at desc, q.id desc'
     const paginated = query?.paginate === '1'
-    let continuation: { time: string | null; id: string | null; exclude: string[] } | null = null
+    let continuation: { time: string | null; id: string | null; exclude: string[]; hot?: string[] } | null = null
     if (query?.cursor !== undefined) {
       try {
-        if (!paginated || typeof query.cursor !== 'string' || query.cursor.length > 6000) throw new Error()
+        if (!paginated || typeof query.cursor !== 'string' || query.cursor.length > 8000) throw new Error()
         continuation = JSON.parse(Buffer.from(query.cursor, 'base64url').toString())
+        // UUID 按 16 字节连续编码，300 条候选的快照 URL 可控制在常见的 8KB 请求行限制内。
+        if (continuation && continuation.hot !== undefined) {
+          const packed = continuation.hot as unknown
+          if (typeof packed !== 'string' || !/^[A-Za-z0-9_-]*$/.test(packed)) throw new Error()
+          const bytes = Buffer.from(packed, 'base64url')
+          if (bytes.length % 16 || bytes.length > 300 * 16) throw new Error()
+          continuation.hot = []
+          for (let i = 0; i < bytes.length; i += 16) {
+            const hex = bytes.subarray(i, i + 16).toString('hex')
+            continuation.hot.push(`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`)
+          }
+        }
         if (!continuation || !Array.isArray(continuation.exclude) || continuation.exclude.length > 50 ||
             continuation.exclude.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) ||
             !(continuation.time === null && continuation.id === null ||
               typeof continuation.time === 'string' && Number.isFinite(Date.parse(continuation.time)) &&
               typeof continuation.id === 'string' && /^[0-9a-f-]{36}$/i.test(continuation.id))) throw new Error()
+        if (continuation.hot !== undefined && (sort !== 'hot' || !Array.isArray(continuation.hot) || continuation.hot.length > 300 ||
+            continuation.hot.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) ||
+            new Set(continuation.hot).size !== continuation.hot.length || continuation.exclude.length)) throw new Error()
       } catch { return reply.code(400).send({ error: 'invalid_cursor' }) }
     }
-    const firstHot = sort === 'hot' && !continuation
-    const limitParam = firstHot ? hotPoolLimit() : LIST_LIMIT + (paginated ? 1 : 0)
+    const pendingHot = continuation?.hot?.length ? continuation.hot : null
+    const rankHot = sort === 'hot' && (!continuation || continuation.hot !== undefined && !pendingHot)
+    const limitParam = rankHot ? (paginated ? Math.min(hotPoolLimit(), 300) : hotPoolLimit())
+      : pendingHot ? pendingHot.length : LIST_LIMIT + (paginated ? 1 : 0)
 
     try {
       const r = await db.pool.query<
@@ -1132,17 +1145,32 @@ export function buildServer(deps: ServerDeps) {
             and (cardinality($4::uuid[]) = 0 or p.place_id = any($4::uuid[]))
             and ($5::timestamptz is null or (p.created_at,p.id) < ($5::timestamptz,$6::uuid))
             and not (p.id = any($7::uuid[]))
+            and ($8::uuid[] is null or p.id = any($8::uuid[]))
         ) q
         order by ${orderBy}
         limit $1`,
-        [limitParam, meId, authorId, placeIds, continuation?.time ?? null, continuation?.id ?? null, continuation?.exclude ?? []],
+        [limitParam, meId, authorId, placeIds, pendingHot ? null : continuation?.time ?? null,
+          pendingHot ? null : continuation?.id ?? null, continuation?.exclude ?? [], pendingHot],
       )
-      const rows = firstHot ? await hotOrderRows(r.rows, LIST_LIMIT) : r.rows.slice(0, LIST_LIMIT)
+      const byId = new Map(r.rows.map(row => [row.id, row]))
+      const ranked = rankHot ? await hotOrderRows(r.rows, LIST_LIMIT, paginated)
+        : pendingHot ? pendingHot.flatMap(id => { const row = byId.get(id); return row ? [row] : [] }) : r.rows
+      const rows = ranked.slice(0, LIST_LIMIT)
       const last = rows.at(-1)
-      const nextCursor = !paginated || !last || (!firstHot && r.rows.length <= LIST_LIMIT) ? null
-        : Buffer.from(JSON.stringify(firstHot
-          ? { time: null, id: null, exclude: rows.map(row => row.id) }
-          : { time: last.cursor_time, id: last.id, exclude: continuation?.exclude ?? [] })).toString('base64url')
+      let nextCursor: string | null = null
+      if (paginated && (rankHot || pendingHot)) {
+        const boundary = rankHot ? (r.rows.length === limitParam ? r.rows.at(-1) : null) : null
+        const time = rankHot ? boundary?.cursor_time ?? null : continuation!.time
+        const id = rankHot ? boundary?.id ?? null : continuation!.id
+        const hot = ranked.slice(LIST_LIMIT).map(row => row.id)
+        if (hot.length || time) {
+          const packed = Buffer.concat(hot.map(value => Buffer.from(value.replaceAll('-', ''), 'hex'))).toString('base64url')
+          nextCursor = Buffer.from(JSON.stringify({ time, id, exclude: [], hot: packed })).toString('base64url')
+        }
+      } else if (paginated && last && r.rows.length > LIST_LIMIT) {
+        // 兼容旧版游标；刷新后的热门请求使用上面的排序快照。
+        nextCursor = Buffer.from(JSON.stringify({ time: last.cursor_time, id: last.id, exclude: continuation?.exclude ?? [] })).toString('base64url')
+      }
       return {
         ...(paginated ? { nextCursor } : {}),
         items: rows.map((row) => ({

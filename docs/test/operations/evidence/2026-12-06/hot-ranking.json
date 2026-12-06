@@ -1,0 +1,22 @@
+{
+  "capturedAt": "2026-12-06T08:23:27.092782+00:00",
+  "branch": "zwf",
+  "baseCommit": "b74b5097a35241a6be6143967643408e257eaa23",
+  "source": "current working tree; synthetic candidates; isolated local PostgreSQL schema; no production access",
+  "before": {
+    "replayedModule": "server/src/hotRank.ts",
+    "exitCode": 1,
+    "failure": "missing fresh post at 2"
+  },
+  "after": {
+    "exitCode": 0,
+    "output": [
+      "PASS ranking: 2/5/8 slots, 48h boundary, cold start, quality gate, author diversity and graceful fill",
+      "PASS PostgreSQL/API: fresh slots on page 2, stable cursor, 370 unique posts, deleted visibility, latest, cursor validation and legacy cursor"
+    ]
+  },
+  "checks": {
+    "serverTypecheck": "passed",
+    "serverBuildAndArtifactSmoke": "passed"
+  }
+}

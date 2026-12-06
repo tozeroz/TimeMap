@@ -8,11 +8,12 @@
  *   方案与论证见 docs/zjx/热度排序方案-行为驱动份额分配-2026-11-06.md。
  *
  * 三段式：
- *   ① 质量门：曝光够多（≥ gateMinImpressions）且后验 CTR < gateRatio × 平台中位 CTR
+ *   ① 质量门：曝光够多（≥ gateMinImpressions）且原始 CTR < gateRatio × 平台参考 CTR
  *      → 移出热门池（在「最新」「我的发布」「搜索」里照常存在，不删不隐藏）。
  *   ② 点击率估计：分层贝叶斯，CTR ~ Beta(点开 + α, 曝光 − 点开 + β)，
  *      α = k·p₀、β = k·(1−p₀)。p₀ 与 k 都来自数据/业务含义，不是拍出来的权重。
- *   ③ 份额分配：exploit 60% / explore 20% / need-data 10% / diversity 10%，
+ *   ③ 新帖保底：48 小时内新帖预留每十条的第 2、5、8 位；其余名额再做
+ *      exploit 60% / explore 20% / need-data 10% / diversity 10% 的分配，
  *      exploit 用 Thompson 采样（从后验里抽一个 CTR）排序 —— 不确定的内容自然
  *      获得探索机会，不需要额外的 ε 参数。
  *
@@ -25,6 +26,7 @@
  *   HOT_GATE_MIN_IMPRESSIONS=30   HOT_POOL_DAYS=21   HOT_POOL_LIMIT=300
  *   HOT_AUTHOR_CAP=2   HOT_QUOTA_EXPLORE=0.2   HOT_QUOTA_NEED_DATA=0.1
  *   HOT_QUOTA_DIVERSITY=0.1   HOT_MEASURED_MIN_IMPRESSIONS=20
+ *   HOT_FRESH_HOURS=48
  */
 import { randomInt } from 'node:crypto'
 
@@ -53,6 +55,9 @@ export interface HotRankOptions {
   quotaExplore: number
   quotaNeedData: number
   quotaDiversity: number
+  /** 新帖保底窗口；默认 48 小时。now 供测试固定时间。 */
+  freshHours?: number
+  now?: number
   /** 测试注入用；默认 crypto 随机 */
   rand?: () => number
 }
@@ -66,7 +71,7 @@ export interface HotRankResult {
     cold: number
     priorCtr: number
     /** 各配额实际拿到几个位子，出问题时先看这里 */
-    filled: { exploit: number; explore: number; needData: number; diversity: number }
+    filled: { fresh: number; exploit: number; explore: number; needData: number; diversity: number }
   }
 }
 
@@ -88,6 +93,7 @@ export function hotRankOptionsFromEnv(pageSize: number): HotRankOptions {
     quotaExplore: num(e.HOT_QUOTA_EXPLORE, 0.2),
     quotaNeedData: num(e.HOT_QUOTA_NEED_DATA, 0.1),
     quotaDiversity: num(e.HOT_QUOTA_DIVERSITY, 0.1),
+    freshHours: num(e.HOT_FRESH_HOURS, 48),
   }
 }
 
@@ -164,13 +170,13 @@ function shuffle<T>(list: T[], rand: () => number): T[] {
 /**
  * 把候选池组装成一页。
  *
- * 顺序规则（从高到低，四段互不重叠）：
+ * 先给 48 小时内新帖预留每十条的第 2、5、8 位，其余名额沿用四段分配：
  *   1. exploit  —— 已测量（曝光 ≥ measuredMinImpressions）里按采样 CTR 最高的若干个
  *   2. needData —— 曝光不足但互动不错（engagement ≥ 2）的，优先验证
  *   3. explore  —— 曝光不足且没什么互动的，按采样 CTR 取（天然偏保守的新帖）
  *   4. diversity—— 剩余位子，优先补「作者/地点还没出现过」的，避免整屏一个人
  *
- * 整页都受「同作者最多 authorCap 条」约束；页里不足时用剩余候选补齐（不留下空位）。
+ * 新帖不足时由正常热门补位。作者配额不足时才放宽，穿插时每十条再次控制作者集中度。
  */
 export function rankHotPool(candidates: HotCandidate[], opts: HotRankOptions): HotRankResult {
   const rand = opts.rand ?? Math.random
@@ -198,13 +204,16 @@ export function rankHotPool(candidates: HotCandidate[], opts: HotRankOptions): H
     const beta = c.impressions - c.opens + opts.priorStrength * (1 - opts.priorCtr)
     sampled.set(c.id, sampleBeta(alpha, beta, rand))
   }
-  const bySample = (a: HotCandidate, b: HotCandidate) => (sampled.get(b.id) ?? 0) - (sampled.get(a.id) ?? 0)
+  const noExposure = pool.every(c => c.impressions === 0)
+  const bySample = (a: HotCandidate, b: HotCandidate) => noExposure
+    ? engagementOf(b) - engagementOf(a) || b.createdAt.getTime() - a.createdAt.getTime()
+    : (sampled.get(b.id) ?? 0) - (sampled.get(a.id) ?? 0)
 
   const picked: HotCandidate[] = []
   const used = new Set<string>()
   const perAuthor = new Map<string, number>()
   const perPlace = new Map<string, number>()
-  const filled = { exploit: 0, explore: 0, needData: 0, diversity: 0 }
+  const filled = { fresh: 0, exploit: 0, explore: 0, needData: 0, diversity: 0 }
 
   const authorKey = (c: HotCandidate) => c.authorId ?? `place:${c.placeId ?? 'none'}`
   const canTake = (c: HotCandidate) =>
@@ -217,11 +226,21 @@ export function rankHotPool(candidates: HotCandidate[], opts: HotRankOptions): H
     filled[bucket] += 1
   }
 
+  const now = opts.now ?? Date.now()
+  const freshCutoff = now - (opts.freshHours ?? 48) * 3600_000
+  const freshSlots = Array.from({ length: pageSize }, (_, i) => i).filter(i => [1, 4, 7].includes(i % 10))
+  const fresh = shuffle(pool.filter(c => c.createdAt.getTime() >= freshCutoff && c.createdAt.getTime() <= now), rand)
+    .sort((a, b) => a.impressions - b.impressions || b.createdAt.getTime() - a.createdAt.getTime())
+  for (const c of fresh) {
+    if (filled.fresh >= freshSlots.length) break
+    if (canTake(c)) take(c, 'fresh')
+  }
+  const freshIds = new Set(picked.map(c => c.id))
+  const regularSize = pageSize - filled.fresh
   const quota = {
-    exploit: Math.max(1, Math.round(pageSize * (1 - opts.quotaExplore - opts.quotaNeedData - opts.quotaDiversity))),
-    needData: Math.max(1, Math.round(pageSize * opts.quotaNeedData)),
-    explore: Math.max(1, Math.round(pageSize * opts.quotaExplore)),
-    diversity: Math.max(0, pageSize - Math.round(pageSize * (1 - opts.quotaExplore - opts.quotaNeedData - opts.quotaDiversity)) - Math.max(1, Math.round(pageSize * opts.quotaNeedData)) - Math.max(1, Math.round(pageSize * opts.quotaExplore))),
+    exploit: Math.round(regularSize * (1 - opts.quotaExplore - opts.quotaNeedData - opts.quotaDiversity)),
+    needData: Math.round(regularSize * opts.quotaNeedData),
+    explore: Math.round(regularSize * opts.quotaExplore),
   }
 
   // 1. exploit：已测量里采样最高的
@@ -240,7 +259,8 @@ export function rankHotPool(candidates: HotCandidate[], opts: HotRankOptions): H
   }
 
   // 3. explore：剩下的数据不足候选，洗牌后取（避免永远只有最早发的那几条被探索到）
-  for (const c of shuffle(cold.filter((c) => engagementOf(c) < 2), rand)) {
+  const unexplored = cold.filter(c => engagementOf(c) < 2)
+  for (const c of noExposure ? unexplored.sort(bySample) : shuffle(unexplored, rand)) {
     if (filled.explore >= quota.explore || picked.length >= pageSize) break
     if (canTake(c)) take(c, 'explore')
   }
@@ -282,8 +302,27 @@ export function rankHotPool(candidates: HotCandidate[], opts: HotRankOptions): H
     }
   }
 
+  // 把保底名额真正放进前几屏，而非整段追加在老热门之后。
+  const freshQueue = picked.filter(c => freshIds.has(c.id))
+  const regularQueue = picked.filter(c => !freshIds.has(c.id))
+  const ordered: HotCandidate[] = []
+  let blockAuthors = new Map<string, number>()
+  while (ordered.length < picked.length) {
+    if (ordered.length % 10 === 0) blockAuthors = new Map()
+    const preferred = freshSlots.includes(ordered.length) ? [freshQueue, regularQueue] : [regularQueue, freshQueue]
+    let next: HotCandidate | undefined
+    for (const queue of preferred) {
+      const i = queue.findIndex(c => (blockAuthors.get(authorKey(c)) ?? 0) < opts.authorCap)
+      if (i >= 0) { next = queue.splice(i, 1)[0]; break }
+    }
+    // 只有可用作者确实不足才放宽，避免内容稀少时留下空位。
+    next ??= preferred[0].shift() ?? preferred[1].shift()
+    if (!next) break
+    ordered.push(next)
+    blockAuthors.set(authorKey(next), (blockAuthors.get(authorKey(next)) ?? 0) + 1)
+  }
   return {
-    ordered: picked,
+    ordered,
     stats: {
       pool: pool.length,
       gated: gated.length,
