@@ -1,0 +1,12 @@
+{
+  "capturedAt": "2026-12-06T08:30:00.779Z",
+  "source": "public GET only; no impression/open writes",
+  "firstPageCount": 50,
+  "fresh48hOnFirstPage": 14,
+  "fresh48hInFirstTen": 3,
+  "checkedSecondPage": true,
+  "secondPageCount": 9,
+  "noDuplicates": true,
+  "stableCursor": true,
+  "cursorLength": 316
+}
