@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { Geolocation } from '@capacitor/geolocation'
+import { deviceToMap } from './mapCoordinates.ts'
 
 /**
  * 真实定位封装（Capacitor Geolocation）。
@@ -7,7 +8,7 @@ import { Geolocation } from '@capacitor/geolocation'
  * - APK：走系统定位（GPS / 融合 / 基站），首次使用会弹系统授权框。
  * - 浏览器预览：退回 navigator.geolocation，行为等价。
  *
- * 与 camera.ts 的分工一致：这里只负责“拿到坐标”，不做任何 UI。
+ * GeoFix 在国内统一为地图坐标 GCJ-02，展示、附近查询和距离计算直接使用。
  */
 export interface GeoFix {
   lat: number
@@ -64,7 +65,9 @@ export async function ensureLocationPermission(): Promise<boolean> {
 
 function toFix(lat: number, lng: number, accuracy: number): GeoFix {
   const acc = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : 9999
-  return { lat, lng, accuracy: acc, source: acc <= 100 ? 'gps' : 'network', at: Date.now() }
+  const input = isNativePlatform() ? import.meta.env?.VITE_NATIVE_LOCATION_CRS : import.meta.env?.VITE_WEB_LOCATION_CRS
+  const point = deviceToMap(lat, lng, input === 'gcj02' ? 'gcj02' : 'wgs84')
+  return { ...point, accuracy: acc, source: acc <= 100 ? 'gps' : 'network', at: Date.now() }
 }
 
 function webOnce(high: boolean, timeout: number, maximumAge: number): Promise<GeoFix | null> {
